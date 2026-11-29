@@ -20,8 +20,12 @@ FLATPAK_PERMISSIONS=(
   --share=ipc
   # The portals hand over the files the user picks, and forward those opened from
   # the desktop. Without the user, Squey reads and writes ~/.squey, and reads the
-  # profiles of Wireshark.
-  --filesystem=~/.squey:create
+  # profiles of Wireshark. Flatpak keeps ~/.squey in ~/.var/app/org.squey.Squey,
+  # unless the host has one, which the Flatpaks given the whole host wrote: it
+  # mounts the filesystems over the persisted directories, and skips a missing one
+  # without ":create".
+  --filesystem=~/.squey
+  --persist=.squey
   --filesystem=xdg-config/wireshark:ro
   --device=dri
   --allow=devel
