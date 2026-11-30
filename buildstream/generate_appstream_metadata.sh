@@ -5,7 +5,24 @@ set -x
 
 # Generate AppStream metadata
 CHANGELOG_CONTENT="$(awk '/^---.*---$/ {count++} count == 1 {print} count == 2 {exit}' ../CHANGELOG | head -n -2 | tail -n +3)"
-CHANGELOG_CONTENT="$(echo "$CHANGELOG_CONTENT" | sed '1 s|\(.*\)|<p>\1</p>\n          <ul>|' | sed 's|\* \(.*\)|            <li>\1</li>|' | (tee -a && echo '          </ul>'))"
+# Each paragraph of the entry, and the list of the items that follow it. An indented
+# line carries on the item or paragraph above it.
+CHANGELOG_CONTENT="$(echo "$CHANGELOG_CONTENT" | awk '
+  function flush() {
+    if (text != "") print (kind == "li" ? "  <li>" text "</li>" : "<p>" text "</p>")
+    text = ""
+  }
+  { gsub(/&/, "\\&amp;"); gsub(/</, "\\&lt;"); gsub(/>/, "\\&gt;") }
+  /^[ \t]+[^ \t]/ && text != "" { sub(/^[ \t]+/, ""); text = text " " $0; next }
+  /^[ \t]*$/ { flush(); next }
+  /^ ?\* / {
+    flush()
+    if (!list) { print "<ul>"; list = 1 }
+    kind = "li"; sub(/^ ?\* /, ""); text = $0; next
+  }
+  { flush(); if (list) { print "</ul>"; list = 0 } kind = "p"; text = $0 }
+  END { flush(); if (list) print "</ul>" }
+' | sed '2,$s/^/          /')"
 PROJECT_DESCRIPTION="$(sed -n '/<!-- project_description_start -->/,/<!-- project_description_end -->/p' ../README.md | sed -e 's/<\/\?\(b\|a[^>]*\|br\)>//g' | sed '1d;$d')"
 # The jinja2 module renders it rather than the jinja2 command of jinja2-cli, which
 # the devcontainer image lacks while its Python carries the module. The
