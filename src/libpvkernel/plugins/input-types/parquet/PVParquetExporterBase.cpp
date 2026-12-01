@@ -33,14 +33,14 @@
 #include <parquet/types.h>
 
 #include <algorithm>
-#include <cstdint>
 #include <cstdio>
-#include <limits>
 
 std::vector<arrow::Compression::type> PVRush::PVParquetExporterBase::compression_codecs()
 {
 	std::vector<arrow::Compression::type> codecs;
-	for (int i = 0; i < std::numeric_limits<uint8_t>::max(); i++) {
+	// Compression::type has no fixed underlying type, so converting an integer past its last
+	// enumerator, LZ4_HADOOP, can be undefined behaviour.
+	for (int i = arrow::Compression::UNCOMPRESSED; i <= arrow::Compression::LZ4_HADOOP; i++) {
 		const auto codec = arrow::Compression::type(i);
 		if (arrow::util::Codec::IsAvailable(codec) and parquet::IsCodecSupported(codec)) {
 			codecs.push_back(codec);
