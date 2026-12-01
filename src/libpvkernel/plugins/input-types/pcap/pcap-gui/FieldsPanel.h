@@ -173,8 +173,9 @@ class FieldsPanel : public QWidget
 	void toggle(const QModelIndex& index);
 
 	FieldTreeModel* _model;
-	QLineEdit* _search;
-	QTreeView* _view;
+	// Read by eventFilter(), which can run before the constructor has created them.
+	QLineEdit* _search = nullptr;
+	QTreeView* _view = nullptr;
 	QLabel* _status;
 	QTimer* _searching;
 	QString _catalog_problem;
