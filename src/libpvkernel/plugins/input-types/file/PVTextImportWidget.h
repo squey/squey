@@ -34,6 +34,7 @@ class QRadioButton;
 namespace PVWidgets
 {
 class PVImportFilesWidget;
+class PVImportMessage;
 } // namespace PVWidgets
 
 namespace PVRush
@@ -76,6 +77,15 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	 * detected from the first file, as a task of the page.
 	 */
 	void edit_format();
+#ifdef __linux__
+	/**
+	 * Asks the portal of the Flatpak sandbox for the folder of the first of the files it handed
+	 * over alone, where Squey then sees the files beside them, such as their format.
+	 */
+	void show_folder();
+	/** Shows the note of the files handed over alone while the format is to find beside them. */
+	void update_folder_note();
+#endif
 	/** That found next to the files of @p inputs, or an empty one to detect. */
 	PVFormat format_next_to(QList<PVInputDescription_p> const& inputs) const;
 
@@ -83,6 +93,10 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	PVInputTypeFilename const& _type;
 	PVWidgets::PVImportFilesWidget* _files;
 	QRadioButton* _detected;
+#ifdef __linux__
+	/** Under _detected, while the portal of the Flatpak sandbox hands files over alone. */
+	PVWidgets::PVImportMessage* _folder_note;
+#endif
 	QRadioButton* _from_file;
 	QLineEdit* _format_path;
 	QRadioButton* _made;

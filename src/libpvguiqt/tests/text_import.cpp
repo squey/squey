@@ -42,6 +42,7 @@
 
 #include <QApplication>
 #include <QFile>
+#include <QLabel>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QTemporaryDir>
@@ -113,6 +114,14 @@ int main(int argc, char** argv)
 	PV_ASSERT_VALID(content->is_ready());
 	PV_VALID(content->sources().front().first.size(), qsizetype(1));
 	PV_VALID(format_paths(*content), (with_format + ".format").toStdString());
+#ifdef __linux__
+	// Files that Squey sees along with the files beside them need no folder from the portal.
+	PV_ASSERT_VALID(
+	    not content->findChild<QLabel*>("import_show_folder")->isVisibleTo(content.get()));
+#else
+	// Only the portal of a Flatpak sandbox hands files over alone.
+	PV_ASSERT_VALID(content->findChild<QLabel*>("import_show_folder") == nullptr);
+#endif
 
 	// One format found for the files of a source reads them all, else the import detects it.
 	content->set_paths({with_format, plain});
