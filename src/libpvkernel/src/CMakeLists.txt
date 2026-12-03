@@ -193,6 +193,7 @@ set(WIDGETS_MOC_HEADERS
 ../include/pvkernel/widgets/PVExportDlg.h
 ../include/pvkernel/widgets/PVDialogImportWidget.h
 ../include/pvkernel/widgets/PVFileListImportWidget.h
+../include/pvkernel/widgets/PVImportColumnsWidget.h
 ../include/pvkernel/widgets/PVImportFilesWidget.h
 ../include/pvkernel/widgets/PVImportFilterWidget.h
 ../include/pvkernel/widgets/PVImportWidget.h
@@ -231,6 +232,7 @@ widgets/PVFileDialog.cpp
 widgets/PVExportDlg.cpp
 widgets/PVDialogImportWidget.cpp
 widgets/PVFileListImportWidget.cpp
+widgets/PVImportColumnsWidget.cpp
 widgets/PVImportFilesWidget.cpp
 widgets/PVImportMessage.cpp
 widgets/PVImportFilterWidget.cpp

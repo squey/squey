@@ -38,6 +38,7 @@
 #include <pvkernel/rush/PVFileDescription.h>
 #include <pvkernel/rush/PVFormat.h>
 #include <pvkernel/rush/PVInputType.h>
+#include <pvkernel/widgets/PVImportColumnsWidget.h>
 #include <pvkernel/widgets/PVImportWidget.h>
 
 #include <QApplication>
@@ -49,6 +50,7 @@
 #include <QRadioButton>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTreeWidget>
 
 #include <memory>
 #include <string>
@@ -71,6 +73,22 @@ void write(QString const& path, QByteArray const& content)
 	QFile file(path);
 	PV_ASSERT_VALID(file.open(QIODevice::WriteOnly), "file", path.toStdString());
 	file.write(content);
+}
+
+/** The names of the columns that @p content lists, then their types, if it lists them. */
+std::string columns_of(QWidget const& content)
+{
+	if (content.findChild<PVWidgets::PVImportColumnsWidget*>()->isHidden()) {
+		return {};
+	}
+	const auto* columns = content.findChild<QTreeWidget*>("import_columns");
+	std::string names;
+	std::string types;
+	for (int row = 0; row < columns->topLevelItemCount(); row++) {
+		names += columns->topLevelItem(row)->text(0).toStdString() + ",";
+		types += columns->topLevelItem(row)->text(1).toStdString() + ",";
+	}
+	return names + types;
 }
 
 /** The full paths of the formats of the sources of @p content, in their order. */
@@ -123,6 +141,8 @@ int main(int argc, char** argv)
 	PV_ASSERT_VALID(from_file->isChecked());
 	PV_VALID(format_line->text().toStdString(),
 	         QDir::toNativeSeparators(with_format + ".format").toStdString());
+	// Its columns, as those of Parquet files show.
+	PV_VALID(columns_of(*content), std::string("first,second,number_uint32,number_uint32,"));
 #ifdef __linux__
 	// Files that Squey sees along with the files beside them need no folder from the portal.
 	PV_ASSERT_VALID(
@@ -142,6 +162,7 @@ int main(int argc, char** argv)
 	PV_VALID(content->sources().back().second.get_axes().size(), qsizetype(0));
 	PV_ASSERT_VALID(detected_button->isChecked());
 	PV_VALID(format_line->text().toStdString(), std::string());
+	PV_VALID(columns_of(*content), std::string());
 
 	// A format the user chooses, or a command line names, reads all of the files.
 	content->set_format(named);
@@ -203,6 +224,7 @@ int main(int argc, char** argv)
 	PV_VALID(made_format.get_axes().size(), qsizetype(3));
 	PV_VALID(made_format.get_axes()[1].get_name().toStdString(), std::string("count"));
 	PV_VALID(made_format.get_full_path().toStdString(), std::string());
+	PV_VALID(columns_of(*edited).substr(0, 17), std::string("name,count,ratio,"));
 	PV_ASSERT_VALID(not QFile::exists(plain + ".format"));
 
 	// Canceled, an edit keeps the format made before.

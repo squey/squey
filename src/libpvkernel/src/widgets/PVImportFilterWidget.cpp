@@ -25,44 +25,16 @@
 #include <pvkernel/widgets/PVImportFilterWidget.h>
 
 #include <pvkernel/widgets/PVImportWidget.h>
-#include <pvkernel/widgets/PVModdedIcon.h>
 
-#include <QHBoxLayout>
-#include <QHeaderView>
 #include <QLabel>
-#include <QLineEdit>
 #include <QPlainTextEdit>
-#include <QPushButton>
-#include <QTreeWidget>
 #include <QVBoxLayout>
 
-#include <cmath>
 #include <utility>
-
-namespace
-{
-
-enum Field { NAME, TYPE, FILL_RATE };
-
-} // namespace
 
 PVWidgets::PVImportFilterWidget::PVImportFilterWidget(QWidget* parent) : QWidget(parent)
 {
-	_search = new QLineEdit;
-	_search->setPlaceholderText(tr("Search the columns"));
-	_search->setClearButtonEnabled(true);
-	auto* check_all = new QPushButton(PVModdedIcon("square-check"), " " + tr("Check all"));
-	auto* check_none = new QPushButton(PVModdedIcon("square"), " " + tr("Check none"));
-
-	_columns = new QTreeWidget;
-	_columns->setObjectName("import_columns");
-	_columns->setHeaderLabels({tr("Column"), tr("Type"), tr("Filled")});
-	_columns->setRootIsDecorated(false);
-	_columns->setUniformRowHeights(true);
-	_columns->header()->setSectionResizeMode(NAME, QHeaderView::Stretch);
-	_columns->header()->setSectionResizeMode(TYPE, QHeaderView::ResizeToContents);
-	_columns->header()->setSectionResizeMode(FILL_RATE, QHeaderView::ResizeToContents);
-	_count = new QLabel;
+	_columns = new PVImportColumnsWidget(true);
 
 	_row_filter = new QPlainTextEdit;
 	_row_filter->setPlaceholderText(R"(event_type = 'alert' AND "dns.rrname" LIKE '%.org')");
@@ -79,39 +51,15 @@ PVWidgets::PVImportFilterWidget::PVImportFilterWidget(QWidget* parent) : QWidget
 	_error->setStyleSheet("color: #d0453b");
 	_error->hide();
 
-	auto* search_layout = new QHBoxLayout;
-	search_layout->addWidget(_search);
-	search_layout->addWidget(check_all);
-	search_layout->addWidget(check_none);
 	auto* layout = new QVBoxLayout(this);
 	layout->setContentsMargins(0, 0, 0, 0);
-	layout->addWidget(PVImportWidget::section_title(tr("Columns")));
-	layout->addLayout(search_layout);
 	layout->addWidget(_columns);
-	layout->addWidget(_count);
 	layout->addWidget(PVImportWidget::section_title(tr("Rows")));
 	layout->addWidget(_row_filter);
 	layout->addWidget(row_filter_help);
 	layout->addWidget(_error);
 
-	connect(_search, &QLineEdit::textChanged, this, [this](const QString& text) {
-		for (int row = 0; row < _columns->topLevelItemCount(); row++) {
-			QTreeWidgetItem* item = _columns->topLevelItem(row);
-			item->setHidden(not item->text(NAME).contains(text, Qt::CaseInsensitive));
-		}
-	});
-	// On the columns shown, those the search finds.
-	const auto check_shown = [this](Qt::CheckState state) {
-		for (int row = 0; row < _columns->topLevelItemCount(); row++) {
-			QTreeWidgetItem* item = _columns->topLevelItem(row);
-			if (not item->isHidden()) {
-				item->setCheckState(NAME, state);
-			}
-		}
-	};
-	connect(check_all, &QPushButton::clicked, this, [check_shown] { check_shown(Qt::Checked); });
-	connect(check_none, &QPushButton::clicked, this, [check_shown] { check_shown(Qt::Unchecked); });
-	connect(_columns, &QTreeWidget::itemChanged, this, &PVImportFilterWidget::update_count);
+	connect(_columns, &PVImportColumnsWidget::changed, this, &PVImportFilterWidget::changed);
 
 	// Once the user stops writing it, for a check that reads files.
 	_check_timer.setSingleShot(true);
@@ -124,8 +72,6 @@ PVWidgets::PVImportFilterWidget::PVImportFilterWidget(QWidget* parent) : QWidget
 		_check_timer.start();
 		Q_EMIT changed();
 	});
-
-	update_count();
 }
 
 void PVWidgets::PVImportFilterWidget::set_columns(const std::vector<Column>& columns,
@@ -134,39 +80,17 @@ void PVWidgets::PVImportFilterWidget::set_columns(const std::vector<Column>& col
                                                   error_of_t error_of)
 {
 	_error_of = std::move(error_of);
-	const QSignalBlocker blocker(_columns);
-	_columns->clear();
-	for (const Column& column : columns) {
-		auto* item = new QTreeWidgetItem(_columns);
-		item->setText(NAME, column.name);
-		item->setText(TYPE, column.type);
-		if (column.fill_rate) {
-			item->setText(FILL_RATE, QString("%1 %").arg(std::lround(*column.fill_rate * 100)));
-			item->setTextAlignment(FILL_RATE, Qt::AlignRight | Qt::AlignVCenter);
-		}
-		item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
-		item->setCheckState(
-		    NAME, checked.isEmpty() or checked.contains(column.name) ? Qt::Checked : Qt::Unchecked);
-	}
-	_search->clear();
+	_columns->set_columns(columns, checked);
 	{
 		const QSignalBlocker row_filter_blocker(_row_filter);
 		_row_filter->setPlainText(row_filter);
 	}
-	update_count();
 	check_row_filter();
 }
 
 QStringList PVWidgets::PVImportFilterWidget::columns() const
 {
-	QStringList checked;
-	for (int row = 0; row < _columns->topLevelItemCount(); row++) {
-		QTreeWidgetItem* item = _columns->topLevelItem(row);
-		if (item->checkState(NAME) == Qt::Checked) {
-			checked << item->text(NAME);
-		}
-	}
-	return checked.size() == _columns->topLevelItemCount() ? QStringList() : checked;
+	return _columns->checked();
 }
 
 QString PVWidgets::PVImportFilterWidget::row_filter() const
@@ -176,11 +100,7 @@ QString PVWidgets::PVImportFilterWidget::row_filter() const
 
 bool PVWidgets::PVImportFilterWidget::is_valid() const
 {
-	bool checked = false;
-	for (int row = 0; row < _columns->topLevelItemCount() and not checked; row++) {
-		checked = _columns->topLevelItem(row)->checkState(NAME) == Qt::Checked;
-	}
-	return checked and _row_filter_checked and _error->text().isEmpty();
+	return _columns->any_checked() and _row_filter_checked and _error->text().isEmpty();
 }
 
 void PVWidgets::PVImportFilterWidget::check_row_filter()
@@ -190,15 +110,5 @@ void PVWidgets::PVImportFilterWidget::check_row_filter()
 	_error->setText(condition.isEmpty() or not _error_of ? QString() : _error_of(condition));
 	_error->setVisible(not _error->text().isEmpty());
 	_row_filter_checked = true;
-	Q_EMIT changed();
-}
-
-void PVWidgets::PVImportFilterWidget::update_count()
-{
-	int checked = 0;
-	for (int row = 0; row < _columns->topLevelItemCount(); row++) {
-		checked += _columns->topLevelItem(row)->checkState(NAME) == Qt::Checked;
-	}
-	_count->setText(tr("%1 of %2 columns checked").arg(checked).arg(_columns->topLevelItemCount()));
 	Q_EMIT changed();
 }

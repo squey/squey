@@ -33,6 +33,7 @@ class QRadioButton;
 
 namespace PVWidgets
 {
+class PVImportColumnsWidget;
 class PVImportFilesWidget;
 class PVImportMessage;
 } // namespace PVWidgets
@@ -45,7 +46,7 @@ class PVInputTypeFilename;
 /**
  * What the import page asks for text files: the files, whether they make one source or one each,
  * and their format, either one found next to them or else detected from their lines, one the
- * user chooses, or one the user makes in the format builder of the page.
+ * user chooses, or one the user makes in the format builder of the page, with its columns.
  */
 class PVTextImportWidget : public PVWidgets::PVImportWidget
 {
@@ -94,6 +95,8 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	void name_format_next_to_files();
 	/** Reads the format at @p path, which the line shows by its path on the host. */
 	void show_format_file(QString const& path);
+	/** Lists the columns of the format chosen or made, as long as it can be read. */
+	void show_columns();
 
   private:
 	PVInputTypeFilename const& _type;
@@ -107,6 +110,7 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	QLineEdit* _format_path;
 	QRadioButton* _made;
 	QPushButton* _edit;
+	PVWidgets::PVImportColumnsWidget* _columns;
 	/** Where the format of _format_path is read from, which it shows by its path on the host. */
 	QString _format_file;
 	/** Whether the user chose the format of _format_path, which the files then leave alone. */

@@ -25,19 +25,18 @@
 #ifndef __PVWIDGETS_PVIMPORTFILTERWIDGET_H__
 #define __PVWIDGETS_PVIMPORTFILTERWIDGET_H__
 
+#include <pvkernel/widgets/PVImportColumnsWidget.h>
+
 #include <QString>
 #include <QStringList>
 #include <QTimer>
 #include <QWidget>
 
 #include <functional>
-#include <optional>
 #include <vector>
 
 class QLabel;
-class QLineEdit;
 class QPlainTextEdit;
-class QTreeWidget;
 
 namespace PVWidgets
 {
@@ -51,12 +50,7 @@ class PVImportFilterWidget : public QWidget
 	Q_OBJECT
 
   public:
-	struct Column {
-		QString name;
-		QString type;
-		/** The share of the rows that give it a value, from 0 to 1, if it is known. */
-		std::optional<double> fill_rate;
-	};
+	using Column = PVImportColumnsWidget::Column;
 
 	/** What is wrong with a condition on the rows, or nothing. */
 	using error_of_t = std::function<QString(const QString& condition)>;
@@ -91,13 +85,8 @@ class PVImportFilterWidget : public QWidget
 	void changed();
 
   private:
-	void update_count();
-
-  private:
 	error_of_t _error_of;
-	QLineEdit* _search;
-	QTreeWidget* _columns;
-	QLabel* _count;
+	PVImportColumnsWidget* _columns;
 	QPlainTextEdit* _row_filter;
 	QLabel* _error;
 	QTimer _check_timer;

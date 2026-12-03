@@ -32,6 +32,7 @@
 #include <pvkernel/rush/PVFormatDetection.h>
 #include <pvkernel/rush/PVSourceCreatorFactory.h>
 #include <pvkernel/widgets/PVFileDialog.h>
+#include <pvkernel/widgets/PVImportColumnsWidget.h>
 #include <pvkernel/widgets/PVImportFilesWidget.h>
 #include <pvkernel/widgets/PVImportMessage.h>
 #include <pvkernel/widgets/PVModdedIcon.h>
@@ -50,6 +51,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 
 PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, QWidget* parent)
@@ -70,6 +72,7 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
     , _made(new QRadioButton(tr("Made in the format builder")))
     , _edit(
           new QPushButton(PVModdedIcon("pen-to-square"), " " + tr("Edit in the format builder...")))
+    , _columns(new PVWidgets::PVImportColumnsWidget(false))
 {
 	_detected->setObjectName("import_format_detected");
 	_from_file->setObjectName("import_format_from_file");
@@ -79,6 +82,7 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 	_made->hide();
 	_edit->setEnabled(false);
 	_detected->setChecked(true);
+	_columns->hide();
 	auto* browse = new QPushButton(PVModdedIcon("folder-open"), " " + tr("Browse..."));
 
 #ifdef __linux__
@@ -116,6 +120,7 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 	layout->addWidget(PVWidgets::PVImportWidget::section_title(tr("Format")));
 	layout->addLayout(format_layout);
 	layout->addLayout(edit_layout);
+	layout->addWidget(_columns);
 
 	connect(_files, &PVWidgets::PVImportFilesWidget::paths_changed, this, [this]() {
 		// Formats and investigations, which a dialog of all files lets the user choose along.
@@ -141,12 +146,19 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 		name_format_next_to_files();
 		Q_EMIT ready_changed();
 	});
-	connect(_from_file, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
-	connect(_made, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
+	connect(_from_file, &QRadioButton::toggled, this, [this]() {
+		show_columns();
+		Q_EMIT ready_changed();
+	});
+	connect(_made, &QRadioButton::toggled, this, [this]() {
+		show_columns();
+		Q_EMIT ready_changed();
+	});
 	connect(_format_path, &QLineEdit::textEdited, this, [this](QString const& text) {
 		_format_chosen = true;
 		_format_file = text;
 		_from_file->setChecked(true);
+		show_columns();
 		Q_EMIT ready_changed();
 	});
 	connect(browse, &QPushButton::clicked, this, &PVTextImportWidget::choose_format);
@@ -207,6 +219,7 @@ void PVRush::PVTextImportWidget::set_format(QString const& path)
 	_format_chosen = true;
 	show_format_file(path);
 	_from_file->setChecked(true);
+	show_columns();
 	// Checked already, "From a file" tells nothing of the file it has now.
 	Q_EMIT ready_changed();
 }
@@ -216,6 +229,7 @@ void PVRush::PVTextImportWidget::set_edited_format(QDomDocument const& format)
 	_made_format = format;
 	_made->show();
 	_made->setChecked(true);
+	show_columns();
 }
 
 void PVRush::PVTextImportWidget::edit_format()
@@ -317,12 +331,36 @@ void PVRush::PVTextImportWidget::name_format_next_to_files()
 	const QString found = format_next_to_sources();
 	show_format_file(found);
 	(found.isEmpty() ? _detected : _from_file)->setChecked(true);
+	show_columns();
 }
 
 void PVRush::PVTextImportWidget::show_format_file(QString const& path)
 {
 	_format_file = path;
 	_format_path->setText(QDir::toNativeSeparators(PVCore::PVFlatpakHelper::host_path(path)));
+}
+
+void PVRush::PVTextImportWidget::show_columns()
+{
+	std::vector<PVWidgets::PVImportColumnsWidget::Column> columns;
+	try {
+		std::optional<PVFormat> format;
+		if (_made->isChecked()) {
+			format.emplace(_made_format.documentElement());
+		} else if (_from_file->isChecked() and QFileInfo(_format_file).isFile()) {
+			format.emplace(_format_file, _format_file);
+		}
+		if (format) {
+			for (const PVAxisFormat& axis : format->get_axes()) {
+				columns.push_back({axis.get_name(), axis.get_type(), std::nullopt});
+			}
+		}
+	} catch (const std::exception&) {
+		// Nothing to list: the import tells what is wrong with the format.
+		columns.clear();
+	}
+	_columns->set_columns(columns);
+	_columns->setVisible(not columns.empty());
 }
 
 #ifdef __linux__
