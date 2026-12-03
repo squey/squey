@@ -188,39 +188,42 @@ bool PVRush::PVInputTypeFilename::get_custom_formats(
     PVInputDescription_p in,
     hash_formats& formats) const
 {
-	// Three types of custom format: squey.format/inendi.format/picviz.format exists in the directory of the file,
-	// or file + ".format" exists
-	bool res = false;
 	auto* f = dynamic_cast<PVFileDescription*>(in.get());
 	assert(f);
-	QString path_custom_format = f->path() + QString(".format");
-	QFileInfo fi(path_custom_format);
-	QString format_custom_name = fi.fileName();
+	const QString path_custom_format = format_path_next_to(f->path());
+	if (path_custom_format.isEmpty()) {
+		return false;
+	}
 
-	if (fi.exists() && fi.isReadable()) {
-		formats[format_custom_name] = PVRush::PVFormat(format_custom_name, path_custom_format);
+	const QFileInfo fi(path_custom_format);
+	if (path_custom_format == f->path() + ".format") {
+		formats[fi.fileName()] = PVRush::PVFormat(fi.fileName(), path_custom_format);
 		return true;
 	}
 
-	static std::vector<QString> custom_filenames = {"squey.format", "inendi.format", "picviz.format"};
-
-	QDir d = fi.dir();
-
-	auto path_custom_dir_format = std::find_if(
-	    custom_filenames.begin(), custom_filenames.end(), [&d](const QString& filename) {
-		    QFileInfo fi = QFileInfo(d.absoluteFilePath(filename));
-		    return fi.exists() && fi.isReadable();
-	    });
-
-	if (path_custom_dir_format == custom_filenames.end()) {
-		return res;
-	}
-
-	format_custom_name = "custom_directory:" + d.path();
+	const QString format_custom_name = "custom_directory:" + QFileInfo(f->path()).dir().path();
 	if (!formats.contains(format_custom_name)) {
-		formats[format_custom_name] =
-		    PVRush::PVFormat(format_custom_name, d.absoluteFilePath(*path_custom_dir_format));
+		formats[format_custom_name] = PVRush::PVFormat(format_custom_name, path_custom_format);
 	}
 
 	return true;
+}
+
+QString PVRush::PVInputTypeFilename::format_path_next_to(QString const& path)
+{
+	const auto readable = [](QString const& candidate) {
+		const QFileInfo fi(candidate);
+		return fi.exists() and fi.isReadable();
+	};
+	const QString beside = path + ".format";
+	if (readable(beside)) {
+		return beside;
+	}
+	const QDir d = QFileInfo(beside).dir();
+	for (const char* name : {"squey.format", "inendi.format", "picviz.format"}) {
+		if (readable(d.absoluteFilePath(name))) {
+			return d.absoluteFilePath(name);
+		}
+	}
+	return {};
 }

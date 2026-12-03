@@ -128,16 +128,23 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 		}
 		if (kept != _files->paths()) {
 			_files->set_paths(kept);
+			return;
 		}
 		_edit->setEnabled(not kept.isEmpty());
+		name_format_next_to_files();
 #ifdef __linux__
 		update_folder_note();
 #endif
 		Q_EMIT ready_changed();
 	});
+	connect(_files, &PVWidgets::PVImportFilesWidget::sources_changed, this, [this]() {
+		name_format_next_to_files();
+		Q_EMIT ready_changed();
+	});
 	connect(_from_file, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
 	connect(_made, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
 	connect(_format_path, &QLineEdit::textEdited, this, [this](QString const& text) {
+		_format_chosen = true;
 		_format_file = text;
 		_from_file->setChecked(true);
 		Q_EMIT ready_changed();
@@ -197,6 +204,7 @@ void PVRush::PVTextImportWidget::add_paths(QStringList const& paths)
 
 void PVRush::PVTextImportWidget::set_format(QString const& path)
 {
+	_format_chosen = true;
 	show_format_file(path);
 	_from_file->setChecked(true);
 	// Checked already, "From a file" tells nothing of the file it has now.
@@ -275,6 +283,40 @@ PVRush::PVTextImportWidget::format_next_to(QList<PVInputDescription_p> const& in
 	}
 	// Several, the files do not agree on one.
 	return found.size() == 1 ? found.first() : PVFormat();
+}
+
+QString PVRush::PVTextImportWidget::format_next_to_sources() const
+{
+	QString shared;
+	for (const QStringList& paths : _files->sources()) {
+		// As format_next_to() finds it: the one the files of the source agree on.
+		QString found;
+		for (const QString& path : paths) {
+			const QString format = PVInputTypeFilename::format_path_next_to(path);
+			if (format.isEmpty()) {
+				continue;
+			}
+			if (not found.isEmpty() and format != found) {
+				return {};
+			}
+			found = format;
+		}
+		if (found.isEmpty() or (not shared.isEmpty() and found != shared)) {
+			return {};
+		}
+		shared = found;
+	}
+	return shared;
+}
+
+void PVRush::PVTextImportWidget::name_format_next_to_files()
+{
+	if (_format_chosen or _made->isChecked()) {
+		return;
+	}
+	const QString found = format_next_to_sources();
+	show_format_file(found);
+	(found.isEmpty() ? _detected : _from_file)->setChecked(true);
 }
 
 void PVRush::PVTextImportWidget::show_format_file(QString const& path)

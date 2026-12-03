@@ -41,8 +41,10 @@
 #include <pvkernel/widgets/PVImportWidget.h>
 
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QTemporaryDir>
@@ -114,6 +116,13 @@ int main(int argc, char** argv)
 	PV_ASSERT_VALID(content->is_ready());
 	PV_VALID(content->sources().front().first.size(), qsizetype(1));
 	PV_VALID(format_paths(*content), (with_format + ".format").toStdString());
+	// The format next to the files is the one the line names, until the user chooses one.
+	auto* detected_button = content->findChild<QRadioButton*>("import_format_detected");
+	auto* from_file = content->findChild<QRadioButton*>("import_format_from_file");
+	auto* format_line = content->findChild<QLineEdit*>("import_format_path");
+	PV_ASSERT_VALID(from_file->isChecked());
+	PV_VALID(format_line->text().toStdString(),
+	         QDir::toNativeSeparators(with_format + ".format").toStdString());
 #ifdef __linux__
 	// Files that Squey sees along with the files beside them need no folder from the portal.
 	PV_ASSERT_VALID(
@@ -131,10 +140,14 @@ int main(int argc, char** argv)
 	content->findChild<QRadioButton*>("import_source_per_file")->setChecked(true);
 	PV_VALID(format_paths(*content), (with_format + ".format;").toStdString());
 	PV_VALID(content->sources().back().second.get_axes().size(), qsizetype(0));
+	PV_ASSERT_VALID(detected_button->isChecked());
+	PV_VALID(format_line->text().toStdString(), std::string());
 
 	// A format the user chooses, or a command line names, reads all of the files.
 	content->set_format(named);
 	PV_VALID(format_paths(*content), (named + ";" + named).toStdString());
+	content->set_paths({with_format});
+	PV_VALID(format_paths(*content), named.toStdString());
 	content->set_format(directory.filePath("missing.format"));
 	bool refused = false;
 	try {

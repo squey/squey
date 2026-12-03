@@ -88,6 +88,10 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 #endif
 	/** That found next to the files of @p inputs, or an empty one to detect. */
 	PVFormat format_next_to(QList<PVInputDescription_p> const& inputs) const;
+	/** The format next to the files of each source, the same for all of them; none otherwise. */
+	QString format_next_to_sources() const;
+	/** Names the format next to the files of all the sources, unless the user chose or made one. */
+	void name_format_next_to_files();
 	/** Reads the format at @p path, which the line shows by its path on the host. */
 	void show_format_file(QString const& path);
 
@@ -105,6 +109,8 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	QPushButton* _edit;
 	/** Where the format of _format_path is read from, which it shows by its path on the host. */
 	QString _format_file;
+	/** Whether the user chose the format of _format_path, which the files then leave alone. */
+	bool _format_chosen = false;
 	/** Once the user made one. */
 	QDomDocument _made_format;
 };

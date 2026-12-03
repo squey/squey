@@ -74,6 +74,12 @@ class PVInputTypeFilename : public PVInputTypeDesc<PVFileDescription>
 	QString menu_input_name() const override;
 	QString tab_name_of_inputs(list_inputs const& in) const override;
 	bool get_custom_formats(PVInputDescription_p in, hash_formats& formats) const override;
+	/**
+	 * The format next to the file @p path: the file of its name followed by ".format", else the
+	 * format of its whole directory, squey.format, inendi.format or picviz.format; none if there
+	 * is none.
+	 */
+	static QString format_path_next_to(QString const& path);
 
 	PVModdedIcon icon() const override { return PVModdedIcon("text"); }
 	QCursor cursor() const override { return QCursor(Qt::PointingHandCursor); }
