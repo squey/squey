@@ -16,23 +16,53 @@
 
   <categories>
     <category>Science</category>
+    <category>DataVisualization</category>
     <category>Graphics</category>
     <category>Network</category>
     <category>Education</category>
     <category>Utility</category>
   </categories>
 
+  <!-- The semantic search of Flathub only reads the first twelve words of the keywords:
+       the most searched come first. -->
+  <keywords>
+    <keyword>CSV</keyword>
+    <keyword>Parquet</keyword>
+    <keyword>pcap</keyword>
+    <keyword>pcapng</keyword>
+    <keyword>logs</keyword>
+    <keyword>network</keyword>
+    <keyword>security</keyword>
+    <keyword>cybersecurity</keyword>
+    <keyword>forensics</keyword>
+    <keyword>visualization</keyword>
+    <keyword>analysis</keyword>
+    <keyword>SQL</keyword>
+    <keyword>Elasticsearch</keyword>
+  </keywords>
+
   <launchable type="desktop-id">org.squey.Squey.desktop</launchable>
 
   <screenshots>
     <screenshot type="default">
+      <caption>Parallel coordinates, listing and statistics of a proxy log</caption>
       <image>https://gitlab.com/squey/squey/-/raw/main/buildstream/files/screenshots/squey_screenshot.png</image>
     </screenshot>
     <screenshot>
+      <caption>Scatter plots of sensor pairs, ranked by correlation</caption>
       <image>https://gitlab.com/squey/squey/-/raw/main/buildstream/files/screenshots/squey_screenshot2.png</image>
     </screenshot>
     <screenshot>
+      <caption>Time series of the sensors of two induction furnaces</caption>
       <image>https://gitlab.com/squey/squey/-/raw/main/buildstream/files/screenshots/squey_screenshot3.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choosing which tshark fields to import from a network capture</caption>
+      <image>https://gitlab.com/squey/squey/-/raw/main/buildstream/files/screenshots/squey_screenshot4.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Start page with the supported data sources and recent work</caption>
+      <image>https://gitlab.com/squey/squey/-/raw/main/buildstream/files/screenshots/squey_screenshot5.png</image>
     </screenshot>
   </screenshots>
 
@@ -50,7 +80,18 @@
 
   <project_group>SQUEY</project_group>
 
+  <requires>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <display_length compare="ge">768</display_length>
+  </requires>
+
   <content_rating type="oars-1.1" />
+
+  <branding>
+    <color type="primary" scheme_preference="light">#5aa7e3</color>
+    <color type="primary" scheme_preference="dark">#264964</color>
+  </branding>
 
   <releases>
     <release version="{{version}}" date="{{date}}">
