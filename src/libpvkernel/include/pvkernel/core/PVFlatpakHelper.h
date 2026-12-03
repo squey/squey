@@ -78,6 +78,24 @@ class PVFlatpakHelper
 	static QString direct_directory(QString const& path);
 
 	/**
+	 * Whether @p path is a file the portal handed over alone: the sandbox does not see the files
+	 * beside it, such as its format.
+	 */
+	static bool is_alone(QString const& path);
+
+	/**
+	 * Where the sandbox sees the files @p paths along with the files beside them, for those the
+	 * portal handed over alone: on the host, when a permission of the sandbox puts them in sight,
+	 * else in a directory the portal handed over, such as one the user chose in its dialog of
+	 * directories; the path itself otherwise, and for any other path.
+	 *
+	 * The portal hands files over alone even to a sandbox that sees them, when several branches
+	 * of the application are installed, as direct_directory() says. Blocks as host_path() does,
+	 * once for each directory the portal handed over.
+	 */
+	static QStringList with_siblings(QStringList const& paths);
+
+	/**
 	 * The command that lets the sandbox reach @p host_directory, a directory of the host, from
 	 * its next start on, quoted for a shell.
 	 */

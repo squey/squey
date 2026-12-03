@@ -62,6 +62,10 @@ class PVKERNEL_EXPORT PVImportFilesWidget : public QWidget
 	                    QWidget* parent = nullptr);
 
   public:
+	/**
+	 * Where Squey reads the files: where it sees the files beside them too, for those the portal
+	 * of a Flatpak sandbox handed over alone, as PVCore::PVFlatpakHelper::with_siblings() finds.
+	 */
 	QStringList const& paths() const { return _paths; }
 	void set_paths(QStringList const& paths);
 	/** Adds those of @p paths that are not in the list yet, after the others. */

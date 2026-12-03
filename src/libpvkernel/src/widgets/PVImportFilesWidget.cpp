@@ -151,7 +151,7 @@ PVWidgets::PVImportFilesWidget::PVImportFilesWidget(QString dialog_title,
 
 void PVWidgets::PVImportFilesWidget::set_paths(QStringList const& paths)
 {
-	_paths = paths;
+	_paths = PVCore::PVFlatpakHelper::with_siblings(paths);
 	_files->clear();
 	qint64 size = 0;
 	for (const QString& path : _paths) {
@@ -205,7 +205,7 @@ std::vector<QStringList> PVWidgets::PVImportFilesWidget::sources() const
 void PVWidgets::PVImportFilesWidget::add_paths(QStringList const& paths)
 {
 	QStringList added = _paths;
-	for (const QString& path : paths) {
+	for (const QString& path : PVCore::PVFlatpakHelper::with_siblings(paths)) {
 		if (not added.contains(path)) {
 			added << path;
 		}
