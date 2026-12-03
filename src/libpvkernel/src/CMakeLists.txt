@@ -232,6 +232,7 @@ widgets/PVExportDlg.cpp
 widgets/PVDialogImportWidget.cpp
 widgets/PVFileListImportWidget.cpp
 widgets/PVImportFilesWidget.cpp
+widgets/PVImportMessage.cpp
 widgets/PVImportFilterWidget.cpp
 widgets/PVImportWidget.cpp
 widgets/PVModdedIcon.cpp

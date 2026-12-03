@@ -26,6 +26,7 @@
 
 #include <PVFormatBuilderWidget.h>
 #include <pvkernel/core/PVTaskProgress.h>
+#include <pvkernel/widgets/PVImportMessage.h>
 #include <pvkernel/widgets/PVModdedIcon.h>
 
 #include <QAbstractButton>
@@ -44,7 +45,6 @@
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
-#include <QStyle>
 #include <QThread>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -65,33 +65,6 @@ constexpr int COLUMN_WIDTH = 140;
 constexpr int SHEET_MARGIN = 24;
 /** Of the corners of where files drop, in pixels. */
 constexpr int DROP_ZONE_RADIUS = 16;
-
-QStyle::StandardPixmap pixmap_of(PVGuiQt::PVImportPage::Severity severity)
-{
-	switch (severity) {
-	case PVGuiQt::PVImportPage::Severity::information:
-		return QStyle::SP_MessageBoxInformation;
-	case PVGuiQt::PVImportPage::Severity::warning:
-		return QStyle::SP_MessageBoxWarning;
-	case PVGuiQt::PVImportPage::Severity::critical:
-		break;
-	}
-	return QStyle::SP_MessageBoxCritical;
-}
-
-/** For the theme to tell messages apart. */
-const char* name_of(PVGuiQt::PVImportPage::Severity severity)
-{
-	switch (severity) {
-	case PVGuiQt::PVImportPage::Severity::information:
-		return "information";
-	case PVGuiQt::PVImportPage::Severity::warning:
-		return "warning";
-	case PVGuiQt::PVImportPage::Severity::critical:
-		break;
-	}
-	return "critical";
-}
 
 /** Takes @p widget out of the page at once: deleteLater() would leave it shown until then. */
 void remove(QWidget* widget)
@@ -620,22 +593,10 @@ QWidget* PVGuiQt::PVImportPage::add_message(Severity severity,
                                             QString const& text,
                                             std::vector<Action> actions)
 {
-	auto* message = new QFrame;
-	message->setObjectName("import_message");
-	message->setProperty("severity", name_of(severity));
-	message->setFrameShape(QFrame::StyledPanel);
-	auto* icon = new QLabel;
-	const int size = style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, this);
-	icon->setPixmap(style()->standardIcon(pixmap_of(severity), nullptr, this).pixmap(size, size));
-	auto* label = new QLabel(text);
-	label->setWordWrap(true);
-	label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-	auto* layout = new QHBoxLayout(message);
-	layout->addWidget(icon, 0, Qt::AlignTop);
-	layout->addWidget(label, 1);
+	auto* message = new PVWidgets::PVImportMessage(severity, text);
 	for (Action& action : actions) {
 		QPushButton* button = ::button(action.text, action.icon);
-		layout->addWidget(button, 0, Qt::AlignTop);
+		message->add_button(button);
 		connect(button, &QPushButton::clicked, this,
 		        [message, on_click = std::move(action.on_click)]() {
 			        remove(message);
