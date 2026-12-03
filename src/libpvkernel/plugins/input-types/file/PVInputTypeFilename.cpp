@@ -34,6 +34,7 @@
 
 #include <pvkernel/core/PVArchive.h>
 #include <pvkernel/core/PVDirectory.h>
+#include <pvkernel/core/PVStreamingCompressor.h>
 
 #include <pvkernel/widgets/PVFileDialog.h>
 
@@ -45,6 +46,14 @@
 
 #include <sys/time.h>
 //#include <sys/resource.h>
+
+namespace
+{
+
+/** The formats of a whole directory, which all of its files share, in the order they are found. */
+const QStringList DIRECTORY_FORMATS = {"squey.format", "inendi.format", "picviz.format"};
+
+} // namespace
 
 PVRush::PVInputTypeFilename::PVInputTypeFilename() : PVInputTypeDesc<PVFileDescription>()
 {
@@ -196,7 +205,8 @@ bool PVRush::PVInputTypeFilename::get_custom_formats(
 	}
 
 	const QFileInfo fi(path_custom_format);
-	if (path_custom_format == f->path() + ".format") {
+	if (path_custom_format == f->path() + ".format" or
+	    not DIRECTORY_FORMATS.contains(fi.fileName())) {
 		formats[fi.fileName()] = PVRush::PVFormat(fi.fileName(), path_custom_format);
 		return true;
 	}
@@ -219,8 +229,15 @@ QString PVRush::PVInputTypeFilename::format_path_next_to(QString const& path)
 	if (readable(beside)) {
 		return beside;
 	}
+	for (const std::string& extension : PVCore::PVStreamingDecompressor::supported_extensions()) {
+		const QString compression = "." + QString::fromStdString(extension);
+		if (path.endsWith(compression, Qt::CaseInsensitive) and
+		    readable(path.chopped(compression.size()) + ".format")) {
+			return path.chopped(compression.size()) + ".format";
+		}
+	}
 	const QDir d = QFileInfo(beside).dir();
-	for (const char* name : {"squey.format", "inendi.format", "picviz.format"}) {
+	for (const QString& name : DIRECTORY_FORMATS) {
 		if (readable(d.absoluteFilePath(name))) {
 			return d.absoluteFilePath(name);
 		}

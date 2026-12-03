@@ -185,6 +185,17 @@ int main(int argc, char** argv)
 	PV_VALID(content->sources().size(), size_t(3));
 	PV_VALID(format_paths(*content), (named + ";" + named + ";" + named).toStdString());
 
+	// A compressed file without a format of its own reads with that of the file it holds.
+	const QString compressed = directory.filePath("held.csv.gz");
+	write(compressed, "1,2\n");
+	write(directory.filePath("held.csv.format"), CSV_FORMAT);
+	const std::unique_ptr<PVWidgets::PVImportWidget> held(type->create_import_widget(nullptr));
+	held->set_paths({compressed});
+	PV_VALID(format_paths(*held), directory.filePath("held.csv.format").toStdString());
+	write(compressed + ".format", CSV_FORMAT);
+	held->set_paths({compressed});
+	PV_VALID(format_paths(*held), (compressed + ".format").toStdString());
+
 	// The detection, out of the GUI thread, of the file with no format.
 	PVCore::PVTaskProgress progress;
 	const PVRush::PVFormat detected = type->get_format_from_inputs(

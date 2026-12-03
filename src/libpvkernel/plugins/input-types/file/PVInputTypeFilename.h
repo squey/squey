@@ -75,9 +75,10 @@ class PVInputTypeFilename : public PVInputTypeDesc<PVFileDescription>
 	QString tab_name_of_inputs(list_inputs const& in) const override;
 	bool get_custom_formats(PVInputDescription_p in, hash_formats& formats) const override;
 	/**
-	 * The format next to the file @p path: the file of its name followed by ".format", else the
-	 * format of its whole directory, squey.format, inendi.format or picviz.format; none if there
-	 * is none.
+	 * The format next to the file @p path: the file of its name followed by ".format", else, for
+	 * a compressed file, that of the name of the file it holds, such as proxy.log.format for
+	 * proxy.log.xz, else the format of its whole directory, squey.format, inendi.format or
+	 * picviz.format; none if there is none.
 	 */
 	static QString format_path_next_to(QString const& path);
 
