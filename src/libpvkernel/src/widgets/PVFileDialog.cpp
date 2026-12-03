@@ -34,12 +34,31 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QListView>
 #include <QString>
 
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace
+{
+
+/**
+ * Opens @p dialog in @p dir, a directory, even where the sandbox of a Flatpak does not see it:
+ * QFileDialog takes such a path for a file, and opens its parent instead, while the portal shows
+ * the directories of the host.
+ */
+void open_in(QFileDialog& dialog, QString const& dir)
+{
+	if (not dir.isEmpty() and PVCore::PVFlatpakHelper::is_flatpak() and
+	    not QFileInfo::exists(dir)) {
+		dialog.setDirectory(dir);
+	}
+}
+
+} // namespace
 
 QString PVWidgets::PVFileDialog::getOpenFileName(QWidget* parent /* = nullptr */,
                                                  const QString& caption /* = QString() */,
@@ -115,6 +134,7 @@ QUrl PVWidgets::PVFileDialog::getOpenFileUrl(
 	dialog.setSupportedSchemes(supportedSchemes);
 	if (selectedFilter && !selectedFilter->isEmpty())
 		dialog.selectNameFilter(*selectedFilter);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted) {
 		if (selectedFilter)
 			*selectedFilter = dialog.selectedNameFilter();
@@ -139,6 +159,7 @@ PVWidgets::PVFileDialog::getOpenFileUrls(QWidget* parent /* = nullptr */,
 	dialog.setSupportedSchemes(supportedSchemes);
 	if (selectedFilter && !selectedFilter->isEmpty())
 		dialog.selectNameFilter(*selectedFilter);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted) {
 		if (selectedFilter)
 			*selectedFilter = dialog.selectedNameFilter();
@@ -159,6 +180,7 @@ QUrl PVWidgets::PVFileDialog::getExistingDirectoryUrl(
 	dialog.setOptions(options);
 	dialog.setFileMode(QFileDialog::Directory);
 	dialog.setSupportedSchemes(supportedSchemes);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted)
 		return dialog.selectedUrls().value(0);
 	return {};
