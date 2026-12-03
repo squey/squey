@@ -171,6 +171,8 @@ void PVRush::PVTextImportWidget::set_format(QString const& path)
 {
 	_format_path->setText(path);
 	_from_file->setChecked(true);
+	// Checked already, "From a file" tells nothing of the file it has now.
+	Q_EMIT ready_changed();
 }
 
 void PVRush::PVTextImportWidget::set_edited_format(QDomDocument const& format)

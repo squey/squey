@@ -189,5 +189,16 @@ int main(int argc, char** argv)
 	page.findChild<QPushButton*>("import_format_cancel")->click();
 	PV_ASSERT_VALID(not page.editing_format() and made->isChecked());
 
+	// "From a file", checked before the file it reads, enables the import once the file is chosen.
+	PVWidgets::PVImportWidget* chosen = type->create_import_widget(nullptr);
+	page.set_content(chosen, "Import: Text", {}, {}, -1);
+	chosen->set_paths({plain});
+	auto* import = page.findChild<QPushButton*>("import_import");
+	PV_ASSERT_VALID(import->isEnabled());
+	chosen->findChild<QRadioButton*>("import_format_from_file")->click();
+	PV_ASSERT_VALID(not import->isEnabled());
+	chosen->set_format(named);
+	PV_ASSERT_VALID(import->isEnabled());
+
 	return 0;
 }
