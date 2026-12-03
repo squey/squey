@@ -217,7 +217,7 @@ void PVRush::PVTextImportWidget::add_paths(QStringList const& paths)
 void PVRush::PVTextImportWidget::set_format(QString const& path)
 {
 	_format_chosen = true;
-	show_format_file(path);
+	show_format_file(PVCore::PVFlatpakHelper::with_siblings({path}).front());
 	_from_file->setChecked(true);
 	show_columns();
 	// Checked already, "From a file" tells nothing of the file it has now.

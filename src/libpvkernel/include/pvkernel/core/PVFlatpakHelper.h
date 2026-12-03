@@ -90,7 +90,9 @@ class PVFlatpakHelper
 	 * directories; the path itself otherwise, and for any other path.
 	 *
 	 * The portal hands files over alone even to a sandbox that sees them, when several branches
-	 * of the application are installed, as direct_directory() says. Blocks as host_path() does,
+	 * of the application are installed, as direct_directory() says. A symbolic link comes from
+	 * the portal at a path that leads nowhere: it is read beside the file it points to, when the
+	 * sandbox sees it there, else that file is read in its stead. Blocks as host_path() does,
 	 * once for each directory the portal handed over.
 	 */
 	static QStringList with_siblings(QStringList const& paths);
