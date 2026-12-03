@@ -37,6 +37,7 @@
 #include <pvkernel/widgets/PVModdedIcon.h>
 
 #include <QButtonGroup>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
@@ -136,7 +137,8 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 	});
 	connect(_from_file, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
 	connect(_made, &QRadioButton::toggled, this, &PVImportWidget::ready_changed);
-	connect(_format_path, &QLineEdit::textEdited, this, [this]() {
+	connect(_format_path, &QLineEdit::textEdited, this, [this](QString const& text) {
+		_format_file = text;
 		_from_file->setChecked(true);
 		Q_EMIT ready_changed();
 	});
@@ -147,7 +149,7 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 bool PVRush::PVTextImportWidget::is_ready() const
 {
 	return not _files->paths().isEmpty() and
-	       (not _from_file->isChecked() or not _format_path->text().isEmpty());
+	       (not _from_file->isChecked() or not _format_file.isEmpty());
 }
 
 std::vector<PVWidgets::PVImportWidget::source_t> PVRush::PVTextImportWidget::sources() const
@@ -168,7 +170,7 @@ std::vector<PVWidgets::PVImportWidget::source_t> PVRush::PVTextImportWidget::sou
 		if (_made->isChecked()) {
 			sources.emplace_back(inputs, PVFormat(_made_format.documentElement()));
 		} else {
-			sources.emplace_back(inputs, _from_file->isChecked() ? format_of(_format_path->text())
+			sources.emplace_back(inputs, _from_file->isChecked() ? format_of(_format_file)
 			                                                     : format_next_to(inputs));
 		}
 	}
@@ -195,7 +197,7 @@ void PVRush::PVTextImportWidget::add_paths(QStringList const& paths)
 
 void PVRush::PVTextImportWidget::set_format(QString const& path)
 {
-	_format_path->setText(path);
+	show_format_file(path);
 	_from_file->setChecked(true);
 	// Checked already, "From a file" tells nothing of the file it has now.
 	Q_EMIT ready_changed();
@@ -218,7 +220,7 @@ void PVRush::PVTextImportWidget::edit_format()
 		return;
 	}
 	if (_from_file->isChecked()) {
-		path = _format_path->text();
+		path = _format_file;
 	} else {
 		path = format_next_to({input}).get_full_path();
 	}
@@ -256,7 +258,8 @@ void PVRush::PVTextImportWidget::choose_format()
 {
 	const QString path = PVWidgets::PVFileDialog::getOpenFileName(
 	    this, tr("Load format from..."),
-	    _format_path->text().isEmpty() ? QString() : QFileInfo(_format_path->text()).absolutePath(),
+	    _format_file.isEmpty() ? QString()
+	                           : PVCore::PVFlatpakHelper::host_directory_of(_format_file),
 	    tr("Formats (*.format)"));
 	if (not path.isEmpty()) {
 		set_format(path);
@@ -272,6 +275,12 @@ PVRush::PVTextImportWidget::format_next_to(QList<PVInputDescription_p> const& in
 	}
 	// Several, the files do not agree on one.
 	return found.size() == 1 ? found.first() : PVFormat();
+}
+
+void PVRush::PVTextImportWidget::show_format_file(QString const& path)
+{
+	_format_file = path;
+	_format_path->setText(QDir::toNativeSeparators(PVCore::PVFlatpakHelper::host_path(path)));
 }
 
 #ifdef __linux__

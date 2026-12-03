@@ -24,6 +24,8 @@
 
 #include <pvkernel/widgets/PVImportWidget.h>
 
+#include <pvkernel/core/PVFlatpakHelper.h>
+
 #include <QFileInfo>
 #include <QFont>
 #include <QLabel>
@@ -35,10 +37,13 @@
 
 PVRush::PVFormat PVWidgets::PVImportWidget::format_of(QString const& path)
 {
+	// By its path on the host: that of the portal of a Flatpak sandbox tells nothing of the file.
+	const QString host_path = PVCore::PVFlatpakHelper::host_path(path);
 	if (not QFileInfo(path).isReadable()) {
-		throw std::runtime_error(tr("The format '%1' cannot be read.").arg(path).toStdString());
+		throw std::runtime_error(
+		    tr("The format '%1' cannot be read.").arg(host_path).toStdString());
 	}
-	return {path, path};
+	return {host_path, path};
 }
 
 QLabel* PVWidgets::PVImportWidget::section_title(QString const& text)
