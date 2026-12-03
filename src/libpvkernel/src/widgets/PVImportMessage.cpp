@@ -24,6 +24,8 @@
 
 #include <pvkernel/widgets/PVImportMessage.h>
 
+#include <pvkernel/widgets/PVStatusIcon.h>
+
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -34,17 +36,18 @@ namespace
 
 using Severity = PVWidgets::PVImportWidget::Severity;
 
-QStyle::StandardPixmap pixmap_of(Severity severity)
+/** The icon of @p severity: the triangle the settings warn with, else that of the style. */
+QIcon icon_of(Severity severity, QWidget const* widget)
 {
 	switch (severity) {
 	case Severity::information:
-		return QStyle::SP_MessageBoxInformation;
+		return widget->style()->standardIcon(QStyle::SP_MessageBoxInformation, nullptr, widget);
 	case Severity::warning:
-		return QStyle::SP_MessageBoxWarning;
+		return PVWidgets::PVStatusIcon(PVWidgets::PVStatusIcon::status::warning);
 	case Severity::critical:
 		break;
 	}
-	return QStyle::SP_MessageBoxCritical;
+	return widget->style()->standardIcon(QStyle::SP_MessageBoxCritical, nullptr, widget);
 }
 
 /** For the theme to tell messages apart. */
@@ -73,7 +76,7 @@ PVWidgets::PVImportMessage::PVImportMessage(PVImportWidget::Severity severity,
 	setFrameShape(QFrame::StyledPanel);
 	auto* icon = new QLabel;
 	const int size = style()->pixelMetric(QStyle::PM_MessageBoxIconSize, nullptr, this);
-	icon->setPixmap(style()->standardIcon(pixmap_of(severity), nullptr, this).pixmap(size, size));
+	icon->setPixmap(icon_of(severity, this).pixmap(size, size));
 	_label->setWordWrap(true);
 	_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
 	_layout->addWidget(icon, 0, Qt::AlignTop);
