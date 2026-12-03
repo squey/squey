@@ -235,6 +235,7 @@ widgets/PVImportFilesWidget.cpp
 widgets/PVImportFilterWidget.cpp
 widgets/PVImportWidget.cpp
 widgets/PVModdedIcon.cpp
+widgets/PVStatusIcon.cpp
 )
 
 set(UI_FILES
