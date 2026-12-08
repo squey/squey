@@ -42,6 +42,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGridLayout>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -162,6 +163,12 @@ PVRush::PVTextImportWidget::PVTextImportWidget(PVInputTypeFilename const& type, 
 		Q_EMIT ready_changed();
 	});
 	connect(browse, &QPushButton::clicked, this, &PVTextImportWidget::choose_format);
+	// A format file it does not have yet, "From a file" needs.
+	connect(_from_file, &QRadioButton::clicked, this, [this]() {
+		if (_format_file.isEmpty()) {
+			choose_format();
+		}
+	});
 	connect(_edit, &QPushButton::clicked, this, &PVTextImportWidget::edit_format);
 }
 
@@ -278,14 +285,30 @@ void PVRush::PVTextImportWidget::edit_format()
 
 void PVRush::PVTextImportWidget::choose_format()
 {
-	const QString path = PVWidgets::PVFileDialog::getOpenFileName(
-	    this, tr("Load format from..."),
-	    _format_file.isEmpty() ? QString()
-	                           : PVCore::PVFlatpakHelper::host_directory_of(_format_file),
-	    tr("Formats (*.format)"));
+	QString folder = folder_of_files();
+	if (folder.isEmpty() and not _format_file.isEmpty()) {
+		folder = PVCore::PVFlatpakHelper::host_directory_of(_format_file);
+	}
+	const QString path = PVWidgets::PVFileDialog::getOpenFileName(this, tr("Load format from..."),
+	                                                              folder, tr("Formats (*.format)"));
 	if (not path.isEmpty()) {
 		set_format(path);
 	}
+}
+
+QString PVRush::PVTextImportWidget::folder_of_files() const
+{
+	QHash<QString, qsizetype> files_in;
+	QString folder;
+	qsizetype most = 0;
+	for (const QString& path : _files->paths()) {
+		const QString of_path = PVCore::PVFlatpakHelper::host_directory_of(path);
+		if (const qsizetype count = ++files_in[of_path]; count > most) {
+			most = count;
+			folder = of_path;
+		}
+	}
+	return folder;
 }
 
 PVRush::PVFormat

@@ -72,7 +72,10 @@ class PVTextImportWidget : public PVWidgets::PVImportWidget
 	void set_edited_format(QDomDocument const& format) override;
 
   private:
+	/** Opens the dialog of formats in folder_of_files(), else in that of the format chosen. */
 	void choose_format();
+	/** The folder on the host that holds the most of the files, that of the first in a tie. */
+	QString folder_of_files() const;
 	/**
 	 * Asks the page to edit the format chosen, the one next to the files, or else the one
 	 * detected from the first file, as a task of the page.
