@@ -80,10 +80,14 @@ class PVScatterThumbnailsModel : public QAbstractListModel
 
   public:
 	enum Roles {
-		//! double in [0, 1], ranks pairs by how structured they look.
+		//! double in [0, 1], how structured the pair looks.
 		CorrelationRole = Qt::UserRole + 1,
 		//! bool, true when the thumbnail was rendered from a sample of the rows.
 		SampledRole,
+		//! double, the key the gallery ranks pairs by: the correlation, minus 2
+		//! when an axis holds two values at most, so that such pairs come after
+		//! all the others while keeping their order among themselves.
+		RankRole,
 	};
 
 	//! Range of the toolbar's size slider; any value in it renders.
@@ -226,6 +230,9 @@ class PVScatterThumbnailsModel : public QAbstractListModel
 
 	std::vector<Pair> _pairs;
 	std::vector<double> _correlations;
+	//! Per pair, alongside _correlations: whether an axis holds two values at
+	//! most (PVScatterThumbnail::ColumnMoments::at_most_two_values).
+	std::vector<char> _two_valued;
 	//! A scoring pass is already running; a second would redo its work.
 	bool _correlations_pending = false;
 

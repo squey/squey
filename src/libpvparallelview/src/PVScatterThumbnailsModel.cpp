@@ -217,6 +217,7 @@ void PVParallelView::PVScatterThumbnailsModel::reset_pairs()
 
 	_pairs.clear();
 	_correlations.clear();
+	_two_valued.clear();
 	cancel_correlations();
 
 	// Pairs are taken from the current axes combination, in its current order.
@@ -288,6 +289,9 @@ QVariant PVParallelView::PVScatterThumbnailsModel::data(QModelIndex const& index
 		QString tip = label_at(row);
 		if (row < int(_correlations.size())) {
 			tip += QStringLiteral("\ncorrelation: %1").arg(_correlations[row], 0, 'f', 3);
+			if (_two_valued[row]) {
+				tip += QStringLiteral("\nranked last: an axis has two values at most");
+			}
 		}
 		if (auto it = _cache.find(row); it != _cache.end() and it->second.sampled) {
 			tip += QStringLiteral("\n(rendered from a sample of the rows)");
@@ -297,6 +301,12 @@ QVariant PVParallelView::PVScatterThumbnailsModel::data(QModelIndex const& index
 
 	case CorrelationRole:
 		return row < int(_correlations.size()) ? QVariant(_correlations[row]) : QVariant(0.);
+
+	case RankRole:
+		if (row >= int(_correlations.size())) {
+			return 0.;
+		}
+		return _correlations[row] - (_two_valued[row] ? 2. : 0.);
 
 	case SampledRole: {
 		auto it = _cache.find(row);
@@ -543,8 +553,11 @@ void PVParallelView::PVScatterThumbnailsModel::compute_correlations()
 	_correlations_pending = true;
 	auto cancelled = _correlations_cancelled;
 	auto scores = std::make_shared<std::vector<double>>(_pairs.size(), 0.);
+	// char rather than bool: the pairs are scored concurrently, and the elements
+	// of a std::vector<bool> share bytes.
+	auto two_valued = std::make_shared<std::vector<char>>(_pairs.size(), 0);
 
-	_pool.start(QRunnable::create([this, scores, cancelled]() {
+	_pool.start(QRunnable::create([this, scores, two_valued, cancelled]() {
 		// The per-column sums first, once per column: with N axes each column
 		// takes part in N-1 pairs, so folding them into the pair loop would walk
 		// every column N-1 times over.
@@ -582,15 +595,16 @@ void PVParallelView::PVScatterThumbnailsModel::compute_correlations()
 			if (cancelled->load()) {
 				return;
 			}
-			(*scores)[i] =
-			    PVScatterThumbnail::correlation(_view, _pairs[i].x, _pairs[i].y,
-			                                    moments.at(_pairs[i].x), moments.at(_pairs[i].y),
-			                                    sample);
+			const auto& x_moments = moments.at(_pairs[i].x);
+			const auto& y_moments = moments.at(_pairs[i].y);
+			(*scores)[i] = PVScatterThumbnail::correlation(_view, _pairs[i].x, _pairs[i].y,
+			                                               x_moments, y_moments, sample);
+			(*two_valued)[i] = x_moments.at_most_two_values or y_moments.at_most_two_values;
 		});
 
 		QMetaObject::invokeMethod(
 		    this,
-		    [this, scores, cancelled]() {
+		    [this, scores, two_valued, cancelled]() {
 			    _correlations_pending = false;
 			    // Ranking on a set computed against axes that have since changed
 			    // would put the thumbnails in an order that means nothing.
@@ -598,6 +612,7 @@ void PVParallelView::PVScatterThumbnailsModel::compute_correlations()
 				    return;
 			    }
 			    _correlations = *scores;
+			    _two_valued = *two_valued;
 			    Q_EMIT correlations_ready();
 			},
 		    Qt::QueuedConnection);
@@ -626,6 +641,7 @@ void PVParallelView::PVScatterThumbnailsModel::on_scaling_changed()
 	// wrong, and with nothing to show that it is.
 	const bool ranked = not _correlations.empty();
 	_correlations.clear();
+	_two_valued.clear();
 	cancel_correlations();
 
 	invalidate_thumbnails();
