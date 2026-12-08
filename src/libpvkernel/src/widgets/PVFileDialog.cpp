@@ -34,12 +34,65 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFileInfo>
 #include <QListView>
 #include <QString>
 
 #include <string>
 #include <utility>
 #include <vector>
+
+namespace
+{
+
+/** The folder of the host that @p folder, a folder of the sandbox of a Flatpak, shows. */
+QString folder_on_host(QString const& folder)
+{
+	if (not PVCore::PVFlatpakHelper::is_document_portal_path(folder)) {
+		return folder;
+	}
+	const QString host = PVCore::PVFlatpakHelper::host_path(folder);
+	// The folder of the document of a file, which holds that file alone: that of the file.
+	const QFileInfoList entries =
+	    QDir(folder).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
+	if (host != folder and entries.size() == 1 and entries.front().isFile()) {
+		return QFileInfo(host).absolutePath();
+	}
+	return host;
+}
+
+/**
+ * Opens @p dialog in @p dir, a directory, or in the one Qt opens it in when there is none, on
+ * the host for a folder of the portal of a Flatpak sandbox. QFileDialog takes a path the sandbox
+ * does not see for a file, and opens its parent, while the portal shows the folders of the host;
+ * given none, it opens the folder of the last file chosen, which the portal may have served.
+ */
+void open_in(QFileDialog& dialog, QString const& dir)
+{
+	if (not PVCore::PVFlatpakHelper::is_flatpak()) {
+		return;
+	}
+	const QString opened = dialog.directory().absolutePath();
+	const QString folder = folder_on_host(dir.isEmpty() ? opened : dir);
+	if (folder != opened or not QFileInfo::exists(folder)) {
+		dialog.setDirectory(folder);
+	}
+}
+
+/**
+ * Where @p path is on the host, for a path of the portal of a Flatpak sandbox, which may name a
+ * file the portal has no document of yet: one to save beside a file it handed over.
+ */
+QString on_host(QString const& path)
+{
+	if (not PVCore::PVFlatpakHelper::is_document_portal_path(path) or QFileInfo(path).isDir()) {
+		return folder_on_host(path);
+	}
+	return QDir(PVCore::PVFlatpakHelper::host_directory_of(path))
+	    .filePath(QFileInfo(path).fileName());
+}
+
+} // namespace
 
 QString PVWidgets::PVFileDialog::getOpenFileName(QWidget* parent /* = nullptr */,
                                                  const QString& caption /* = QString() */,
@@ -115,6 +168,7 @@ QUrl PVWidgets::PVFileDialog::getOpenFileUrl(
 	dialog.setSupportedSchemes(supportedSchemes);
 	if (selectedFilter && !selectedFilter->isEmpty())
 		dialog.selectNameFilter(*selectedFilter);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted) {
 		if (selectedFilter)
 			*selectedFilter = dialog.selectedNameFilter();
@@ -139,6 +193,7 @@ PVWidgets::PVFileDialog::getOpenFileUrls(QWidget* parent /* = nullptr */,
 	dialog.setSupportedSchemes(supportedSchemes);
 	if (selectedFilter && !selectedFilter->isEmpty())
 		dialog.selectNameFilter(*selectedFilter);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted) {
 		if (selectedFilter)
 			*selectedFilter = dialog.selectedNameFilter();
@@ -159,6 +214,7 @@ QUrl PVWidgets::PVFileDialog::getExistingDirectoryUrl(
 	dialog.setOptions(options);
 	dialog.setFileMode(QFileDialog::Directory);
 	dialog.setSupportedSchemes(supportedSchemes);
+	open_in(dialog, dir.toLocalFile());
 	if (exec(dialog) == QDialog::Accepted)
 		return dialog.selectedUrls().value(0);
 	return {};
@@ -176,7 +232,8 @@ QUrl PVWidgets::PVFileDialog::getSaveFileUrl(
     )
 {
 	wait_for_portal();
-	QFileDialog dialog(parent, caption, dir.toLocalFile(), filter);
+	const QString path = on_host(dir.toLocalFile());
+	QFileDialog dialog(parent, caption, path, filter);
 	dialog.setOptions(options);
 	dialog.setFileMode(QFileDialog::AnyFile);
 	dialog.setSupportedSchemes(supportedSchemes);
@@ -187,6 +244,8 @@ QUrl PVWidgets::PVFileDialog::getSaveFileUrl(
 	}
 	if (selectedFilter && !selectedFilter->isEmpty())
 		dialog.selectNameFilter(*selectedFilter);
+	open_in(dialog,
+	        path.isEmpty() or QFileInfo(path).isDir() ? path : QFileInfo(path).absolutePath());
 	if (exec(dialog) == QDialog::Accepted) {
 		if (selectedFilter)
 			*selectedFilter = dialog.selectedNameFilter();

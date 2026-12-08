@@ -781,7 +781,7 @@ bool App::PVXmlDomModel::openXml(QString url)
 		QMessageBox qb;
 		QString s;
 		s.push_back("The file ");
-		s.push_back(this->urlXml);
+		s.push_back(PVCore::PVFlatpakHelper::host_path(this->urlXml));
 		s.push_back(" doesn't exists.");
 		qb.setText(s);
 		qb.exec();
@@ -792,7 +792,7 @@ bool App::PVXmlDomModel::openXml(QString url)
 	if (!fichier.open(QIODevice::ReadOnly)) {
 		QString s;
 		s.push_back("File can't be open");
-		s.push_back(this->urlXml);
+		s.push_back(PVCore::PVFlatpakHelper::host_path(this->urlXml));
 		QMessageBox::information((QWidget*)QObject::parent(), tr("Format builder"), s);
 		return false;
 	}

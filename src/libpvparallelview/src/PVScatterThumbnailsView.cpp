@@ -549,7 +549,7 @@ void PVParallelView::PVScatterThumbnailsView::apply_sorting(bool by_correlation)
 		return;
 	}
 
-	_proxy->setSortRole(PVScatterThumbnailsModel::CorrelationRole);
+	_proxy->setSortRole(PVScatterThumbnailsModel::RankRole);
 	_proxy->sort(0, Qt::DescendingOrder);
 	update_counters();
 }

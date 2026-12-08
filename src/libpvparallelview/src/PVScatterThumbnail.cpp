@@ -32,6 +32,7 @@
 #include <pvkernel/core/PVHSVColor.h>
 
 #include <algorithm>
+#include <array>
 
 #include <cassert>
 #include <cmath>
@@ -194,6 +195,10 @@ PVParallelView::PVScatterThumbnail::column_moments(Squey::PVView const& view,
 	const uint32_t* const v = view.get_parent<Squey::PVScaled>().get_column_pointer(col);
 	const PVRow stride = sampling_stride(row_count, sample_size);
 
+	// The first two distinct values read: a third one settles at_most_two_values.
+	std::array<uint32_t, 2> seen{};
+	size_t seen_count = 0;
+
 	for (PVRow i = 0; i < row_count; i += stride) {
 		const double vi = double(v[i]) * value_scale;
 		moments.sum += vi;
@@ -201,6 +206,14 @@ PVParallelView::PVScatterThumbnail::column_moments(Squey::PVView const& view,
 		++moments.count;
 		moments.lowest = std::min(moments.lowest, v[i]);
 		moments.highest = std::max(moments.highest, v[i]);
+		if (moments.at_most_two_values and
+		    std::find(seen.begin(), seen.begin() + seen_count, v[i]) == seen.begin() + seen_count) {
+			if (seen_count == seen.size()) {
+				moments.at_most_two_values = false;
+			} else {
+				seen[seen_count++] = v[i];
+			}
+		}
 	}
 
 	return moments;

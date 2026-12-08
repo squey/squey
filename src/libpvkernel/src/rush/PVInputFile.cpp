@@ -25,6 +25,7 @@
 
 #include <pvkernel/rush/PVInput.h> // for IMPL_INPUT
 #include <pvkernel/rush/PVInputFile.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 #include <qstring.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -62,7 +63,7 @@ void PVRush::PVInputFile::seek_begin()
 
 QString PVRush::PVInputFile::human_name()
 {
-	return {_path.c_str()};
+	return PVCore::PVFlatpakHelper::host_path(QString::fromStdString(_path));
 }
 
 uint64_t PVRush::PVInputFile::file_size()

@@ -38,14 +38,21 @@
 #include <pvkernel/rush/PVFileDescription.h>
 #include <pvkernel/rush/PVFormat.h>
 #include <pvkernel/rush/PVInputType.h>
+#include <pvkernel/widgets/PVImportColumnsWidget.h>
 #include <pvkernel/widgets/PVImportWidget.h>
 
 #include <QApplication>
+#include <QDir>
 #include <QFile>
+#include <QFileDialog>
+#include <QLabel>
+#include <QLineEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
+#include <QTreeWidget>
 
 #include <memory>
 #include <string>
@@ -68,6 +75,22 @@ void write(QString const& path, QByteArray const& content)
 	QFile file(path);
 	PV_ASSERT_VALID(file.open(QIODevice::WriteOnly), "file", path.toStdString());
 	file.write(content);
+}
+
+/** The names of the columns that @p content lists, then their types, if it lists them. */
+std::string columns_of(QWidget const& content)
+{
+	if (content.findChild<PVWidgets::PVImportColumnsWidget*>()->isHidden()) {
+		return {};
+	}
+	const auto* columns = content.findChild<QTreeWidget*>("import_columns");
+	std::string names;
+	std::string types;
+	for (int row = 0; row < columns->topLevelItemCount(); row++) {
+		names += columns->topLevelItem(row)->text(0).toStdString() + ",";
+		types += columns->topLevelItem(row)->text(1).toStdString() + ",";
+	}
+	return names + types;
 }
 
 /** The full paths of the formats of the sources of @p content, in their order. */
@@ -113,6 +136,23 @@ int main(int argc, char** argv)
 	PV_ASSERT_VALID(content->is_ready());
 	PV_VALID(content->sources().front().first.size(), qsizetype(1));
 	PV_VALID(format_paths(*content), (with_format + ".format").toStdString());
+	// The format next to the files is the one the line names, until the user chooses one.
+	auto* detected_button = content->findChild<QRadioButton*>("import_format_detected");
+	auto* from_file = content->findChild<QRadioButton*>("import_format_from_file");
+	auto* format_line = content->findChild<QLineEdit*>("import_format_path");
+	PV_ASSERT_VALID(from_file->isChecked());
+	PV_VALID(format_line->text().toStdString(),
+	         QDir::toNativeSeparators(with_format + ".format").toStdString());
+	// Its columns, as those of Parquet files show.
+	PV_VALID(columns_of(*content), std::string("first,second,number_uint32,number_uint32,"));
+#ifdef __linux__
+	// Files that Squey sees along with the files beside them need no folder from the portal.
+	PV_ASSERT_VALID(
+	    not content->findChild<QLabel*>("import_show_folder")->isVisibleTo(content.get()));
+#else
+	// Only the portal of a Flatpak sandbox hands files over alone.
+	PV_ASSERT_VALID(content->findChild<QLabel*>("import_show_folder") == nullptr);
+#endif
 
 	// One format found for the files of a source reads them all, else the import detects it.
 	content->set_paths({with_format, plain});
@@ -122,10 +162,15 @@ int main(int argc, char** argv)
 	content->findChild<QRadioButton*>("import_source_per_file")->setChecked(true);
 	PV_VALID(format_paths(*content), (with_format + ".format;").toStdString());
 	PV_VALID(content->sources().back().second.get_axes().size(), qsizetype(0));
+	PV_ASSERT_VALID(detected_button->isChecked());
+	PV_VALID(format_line->text().toStdString(), std::string());
+	PV_VALID(columns_of(*content), std::string());
 
 	// A format the user chooses, or a command line names, reads all of the files.
 	content->set_format(named);
 	PV_VALID(format_paths(*content), (named + ";" + named).toStdString());
+	content->set_paths({with_format});
+	PV_VALID(format_paths(*content), named.toStdString());
 	content->set_format(directory.filePath("missing.format"));
 	bool refused = false;
 	try {
@@ -141,6 +186,17 @@ int main(int argc, char** argv)
 	content->add_paths({plain, directory.filePath("more.csv"), named});
 	PV_VALID(content->sources().size(), size_t(3));
 	PV_VALID(format_paths(*content), (named + ";" + named + ";" + named).toStdString());
+
+	// A compressed file without a format of its own reads with that of the file it holds.
+	const QString compressed = directory.filePath("held.csv.gz");
+	write(compressed, "1,2\n");
+	write(directory.filePath("held.csv.format"), CSV_FORMAT);
+	const std::unique_ptr<PVWidgets::PVImportWidget> held(type->create_import_widget(nullptr));
+	held->set_paths({compressed});
+	PV_VALID(format_paths(*held), directory.filePath("held.csv.format").toStdString());
+	write(compressed + ".format", CSV_FORMAT);
+	held->set_paths({compressed});
+	PV_VALID(format_paths(*held), (compressed + ".format").toStdString());
 
 	// The detection, out of the GUI thread, of the file with no format.
 	PVCore::PVTaskProgress progress;
@@ -181,6 +237,7 @@ int main(int argc, char** argv)
 	PV_VALID(made_format.get_axes().size(), qsizetype(3));
 	PV_VALID(made_format.get_axes()[1].get_name().toStdString(), std::string("count"));
 	PV_VALID(made_format.get_full_path().toStdString(), std::string());
+	PV_VALID(columns_of(*edited).substr(0, 17), std::string("name,count,ratio,"));
 	PV_ASSERT_VALID(not QFile::exists(plain + ".format"));
 
 	// Canceled, an edit keeps the format made before.
@@ -188,6 +245,27 @@ int main(int argc, char** argv)
 	PV_ASSERT_VALID(page.editing_format());
 	page.findChild<QPushButton*>("import_format_cancel")->click();
 	PV_ASSERT_VALID(not page.editing_format() and made->isChecked());
+
+	// "From a file", checked before the file it reads, opens the dialog of formats in the folder
+	// of the files, and enables the import once the file is chosen.
+	PVWidgets::PVImportWidget* chosen = type->create_import_widget(nullptr);
+	page.set_content(chosen, "Import: Text", {}, {}, -1);
+	chosen->set_paths({plain});
+	auto* import = page.findChild<QPushButton*>("import_import");
+	PV_ASSERT_VALID(import->isEnabled());
+	QString opened_in;
+	QTimer::singleShot(0, [&]() {
+		PV_ASSERT_VALID(QTest::qWaitFor([]() { return QApplication::activeModalWidget(); }));
+		auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+		PV_ASSERT_VALID(dialog != nullptr);
+		opened_in = dialog->directory().absolutePath();
+		dialog->reject();
+	});
+	chosen->findChild<QRadioButton*>("import_format_from_file")->click();
+	PV_VALID(opened_in.toStdString(), QDir(directory.path()).absolutePath().toStdString());
+	PV_ASSERT_VALID(not import->isEnabled());
+	chosen->set_format(named);
+	PV_ASSERT_VALID(import->isEnabled());
 
 	return 0;
 }

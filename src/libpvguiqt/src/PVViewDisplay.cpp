@@ -62,7 +62,11 @@ PVGuiQt::PVViewDisplay::PVViewDisplay(Squey::PVView* view,
 	setFocusPolicy(Qt::StrongFocus);
 	view_widget->setFocusPolicy(Qt::StrongFocus);
 
-	setTitleBarWidget(new PVDockWidgetTitleBar(view, view_widget, has_help_page, this));
+	auto* title_bar = new PVDockWidgetTitleBar(view, view_widget, has_help_page, this);
+	connect(title_bar, &PVDockWidgetTitleBar::close_requested, this, &PVViewDisplay::close_display);
+	connect(title_bar, &PVDockWidgetTitleBar::float_requested, this,
+	        &PVViewDisplay::toggle_floating);
+	setTitleBarWidget(title_bar);
 	setWindowTitle(view_widget->windowTitle());
 
 	if (view) {
@@ -202,6 +206,24 @@ void PVGuiQt::PVViewDisplay::set_help_page_visible(bool visible)
 {
 	_has_help_page = visible;
 	titlebar_widget()->set_help_page_visible(_has_help_page);
+}
+
+void PVGuiQt::PVViewDisplay::close_display()
+{
+	if (_workspace->centralWidget() == this) {
+		_workspace->vacate_central_display(false);
+	} else {
+		close();
+	}
+}
+
+void PVGuiQt::PVViewDisplay::toggle_floating()
+{
+	if (_workspace->centralWidget() == this) {
+		_workspace->vacate_central_display(true);
+	} else {
+		setFloating(not isFloating());
+	}
 }
 
 void PVGuiQt::PVViewDisplay::setWindowTitle(const QString& window_title)

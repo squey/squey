@@ -27,6 +27,7 @@
 #include <PVMainWindow.h>
 
 #include <pvguiqt/PVGuiQtSettings.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 #include <pvkernel/core/PVTaskProgress.h>
 #include <pvguiqt/PVImportPage.h>
 #include <pvguiqt/PVProjectsTabWidget.h>
@@ -397,7 +398,8 @@ void App::PVImportController::create(PVRush::PVSourceDescription description)
 
 	const size_t axes_count = format.get_axes().size();
 	if (axes_count < 2) {
-		fail(tr("Format \"%1\" is invalid").arg(format.get_full_path()),
+		fail(tr("Format \"%1\" is invalid")
+		         .arg(PVCore::PVFlatpakHelper::host_path(format.get_full_path())),
 		     tr("It has %1, it must define at least 2 axes to be usable.")
 		         .arg(axes_count == 0 ? tr("no axis") : tr("only one axis")));
 		return;
@@ -437,7 +439,7 @@ void App::PVImportController::create(PVRush::PVSourceDescription description)
 	}
 
 	// A format the import detected, or made as pcap does, has no name.
-	const QString format_name = _source->get_format_name();
+	const QString format_name = PVCore::PVFlatpakHelper::host_path(_source->get_format_name());
 	page().start_progress(
 	    format_name.isEmpty() ? tr("Extracting...") : tr("Extracting %1...").arg(format_name),
 	    {{tr("Discard"), [this]() { ask_discard(); }, PVModdedIcon("trash-xmark")},
@@ -596,7 +598,8 @@ void App::PVImportController::extraction_ended()
 	}
 
 	if (_source->get_rushnraw().row_count() == 0) {
-		const QString format_name = _source->get_format_name().toHtmlEscaped();
+		const QString format_name =
+		    PVCore::PVFlatpakHelper::host_path(_source->get_format_name()).toHtmlEscaped();
 		QString text =
 		    tr("<p>The files <strong>%1</strong> using format <strong>%2</strong> "
 		       "cannot be opened. ")

@@ -154,11 +154,9 @@ static auto show_stats_dialog(const QString& op_name,
 
 	PVGuiQt::PVGroupByStringsDlg* dlg = new PVGuiQt::PVGroupByStringsDlg(
 	    view, col1, col2, create_groupby_model, sel, counts_are_integers, parent);
-	dlg->setWindowTitle(
-	    op_name + " by of axes '" +
-	    view.get_parent<Squey::PVSource>().get_format().get_axes().at(col1).get_name() +
-	    "' and '" +
-	    view.get_parent<Squey::PVSource>().get_format().get_axes().at(col2).get_name() + "'");
+	const auto& axes = view.get_parent<Squey::PVSource>().get_format().get_axes();
+	dlg->setWindowTitle(QObject::tr("%1 of '%2' by '%3'")
+	                        .arg(op_name, axes.at(col2).get_name(), axes.at(col1).get_name()));
 
 	return dlg;
 }

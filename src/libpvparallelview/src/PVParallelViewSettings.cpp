@@ -68,5 +68,7 @@ const PVCore::PVSetting<bool> PVParallelView::settings::scatter_thumbnails_by_co
      .default_value = true,
      .title = "Sort by correlation",
      .description = "Show the pairs of axes from the most correlated to the least, rather than "
-                    "in the order of the axes. The sort list of the gallery changes it.",
+                    "in the order of the axes. Pairs with an axis of two values at most come "
+                    "last, as their scatter plots show little more than corners. The sort list "
+                    "of the gallery changes it.",
      .keywords = {"scatter", "order"}});

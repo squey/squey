@@ -39,6 +39,8 @@
 #include <QStringList>
 #include <QTemporaryDir>
 
+#include <optional>
+
 namespace
 {
 
@@ -54,6 +56,49 @@ QString document_portal_mount(QString const& path)
 		}
 	}
 	return {};
+}
+
+/** The document of @p path, then the path in it, after the mount of the portal. */
+QStringList document_parts(QString const& path)
+{
+	const QString clean = QDir::cleanPath(path);
+	return clean.mid(document_portal_mount(clean).size()).split('/', Qt::SkipEmptyParts);
+}
+
+/**
+ * Whether @p other is the file @p document of the portal: the sandbox has files of its own at
+ * some paths of the host, as under /tmp, but hardly one of the size and the modification time
+ * the portal gives from the file it serves.
+ */
+bool same_file(QString const& document, QString const& other)
+{
+	const QFileInfo served(document);
+	const QFileInfo candidate(other);
+	return served.isFile() and candidate.isFile() and candidate.isReadable() and
+	       candidate.size() == served.size() and candidate.lastModified() == served.lastModified();
+}
+
+/**
+ * The directories the portal mounted at @p mount handed over, by their path on the host: a
+ * document of a directory holds that directory alone, one of a file that file.
+ */
+QHash<QString, QString> shared_directories(QString const& mount)
+{
+	QHash<QString, QString> directories;
+	const QDir documents(mount);
+	for (const QString& document : documents.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+		const QDir content(documents.filePath(document));
+		const QStringList names = content.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+		if (names.size() != 1) {
+			continue;
+		}
+		const QString directory = content.filePath(names.front());
+		const QString host = PVCore::PVFlatpakHelper::host_path(directory);
+		if (host != directory) {
+			directories.insert(host, directory);
+		}
+	}
+	return directories;
 }
 
 /** @p word as a POSIX shell reads it back. */
@@ -132,6 +177,79 @@ QString PVCore::PVFlatpakHelper::direct_directory(QString const& path)
 		return host;
 	}
 	return path;
+}
+
+bool PVCore::PVFlatpakHelper::is_alone(QString const& path)
+{
+	// <document>/<name of the file>, where the files of a directory of the portal have more parts.
+	return is_document_portal_path(path) and document_parts(path).size() == 2 and
+	       QFileInfo(path).isFile();
+}
+
+QStringList PVCore::PVFlatpakHelper::with_siblings(QStringList const& paths)
+{
+	QStringList seen;
+	seen.reserve(paths.size());
+	std::optional<QHash<QString, QString>> directories;
+	// Where the sandbox sees the file of the host @p host, which the portal serves at @p served:
+	// on the host itself, else in the deepest of the directories the portal shared that hold it,
+	// as they may hold one another; none otherwise.
+	const auto in_sight = [&directories](QString const& served, QString const& host) {
+		if (same_file(served, host)) {
+			return host;
+		}
+		if (not directories) {
+			directories = shared_directories(document_portal_mount(QDir::cleanPath(served)));
+		}
+		QString found;
+		qsizetype found_depth = -1;
+		for (auto directory = directories->cbegin(); directory != directories->cend();
+		     ++directory) {
+			const QString& host_directory = directory.key();
+			const QString prefix =
+			    host_directory.endsWith('/') ? host_directory : host_directory + '/';
+			if (host.startsWith(prefix) and host_directory.size() > found_depth) {
+				const QString inside = QDir(directory.value()).filePath(host.mid(prefix.size()));
+				if (same_file(served, inside)) {
+					found = inside;
+					found_depth = host_directory.size();
+				}
+			}
+		}
+		return found;
+	};
+	for (const QString& path : paths) {
+		// <document>/<name of the file>, where the files of a directory of the portal have more.
+		const QStringList parts = document_parts(path);
+		const QString host =
+		    is_document_portal_path(path) and parts.size() == 2 ? host_path(path) : path;
+		if (host == path) {
+			seen << path;
+			continue;
+		}
+		// The portal hands a symbolic link over under the name of the link, in the document of the
+		// file it points to, which holds that file under its own name only: the path leads
+		// nowhere. Looked for beside that file, the link has the files beside it in sight, such as
+		// the format named after it.
+		const QString served = QDir(document_portal_mount(QDir::cleanPath(path)) + parts.front())
+		                           .filePath(QFileInfo(host).fileName());
+		QStringList wanted{host};
+		if (parts.back() != QFileInfo(host).fileName()) {
+			wanted.prepend(QFileInfo(host).dir().filePath(parts.back()));
+		}
+		QString found;
+		for (const QString& candidate : wanted) {
+			found = in_sight(served, candidate);
+			if (not found.isEmpty()) {
+				break;
+			}
+		}
+		if (found.isEmpty()) {
+			found = QFileInfo(served).isFile() ? served : path;
+		}
+		seen << found;
+	}
+	return seen;
 }
 
 QString PVCore::PVFlatpakHelper::filesystem_override_command(QString const& host_directory)

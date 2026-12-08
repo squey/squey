@@ -27,6 +27,7 @@
 #include "PVTextImportWidget.h"
 
 #include <pvkernel/core/PVClassLibrary.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 #include <pvkernel/rush/PVFormatDetection.h>
 #include <pvkernel/rush/PVSourceCreatorFactory.h>
 
@@ -34,6 +35,7 @@
 
 #include <pvkernel/core/PVArchive.h>
 #include <pvkernel/core/PVDirectory.h>
+#include <pvkernel/core/PVStreamingCompressor.h>
 
 #include <pvkernel/widgets/PVFileDialog.h>
 
@@ -45,6 +47,14 @@
 
 #include <sys/time.h>
 //#include <sys/resource.h>
+
+namespace
+{
+
+/** The formats of a whole directory, which all of its files share, in the order they are found. */
+const QStringList DIRECTORY_FORMATS = {"squey.format", "inendi.format", "picviz.format"};
+
+} // namespace
 
 PVRush::PVInputTypeFilename::PVInputTypeFilename() : PVInputTypeDesc<PVFileDescription>()
 {
@@ -179,7 +189,10 @@ QString PVRush::PVInputTypeFilename::tab_name_of_inputs(list_inputs const& in) c
 	if (in.count() == 1) {
 		tab_name = fi.fileName();
 	} else {
-		tab_name = fi.canonicalPath();
+		// On the host, for files the portal of a Flatpak sandbox handed over.
+		tab_name = PVCore::PVFlatpakHelper::is_document_portal_path(f->path())
+		               ? PVCore::PVFlatpakHelper::host_directory_of(f->path())
+		               : fi.canonicalPath();
 	}
 	return tab_name;
 }
@@ -188,39 +201,50 @@ bool PVRush::PVInputTypeFilename::get_custom_formats(
     PVInputDescription_p in,
     hash_formats& formats) const
 {
-	// Three types of custom format: squey.format/inendi.format/picviz.format exists in the directory of the file,
-	// or file + ".format" exists
-	bool res = false;
 	auto* f = dynamic_cast<PVFileDescription*>(in.get());
 	assert(f);
-	QString path_custom_format = f->path() + QString(".format");
-	QFileInfo fi(path_custom_format);
-	QString format_custom_name = fi.fileName();
+	const QString path_custom_format = format_path_next_to(f->path());
+	if (path_custom_format.isEmpty()) {
+		return false;
+	}
 
-	if (fi.exists() && fi.isReadable()) {
-		formats[format_custom_name] = PVRush::PVFormat(format_custom_name, path_custom_format);
+	const QFileInfo fi(path_custom_format);
+	if (path_custom_format == f->path() + ".format" or
+	    not DIRECTORY_FORMATS.contains(fi.fileName())) {
+		formats[fi.fileName()] = PVRush::PVFormat(fi.fileName(), path_custom_format);
 		return true;
 	}
 
-	static std::vector<QString> custom_filenames = {"squey.format", "inendi.format", "picviz.format"};
-
-	QDir d = fi.dir();
-
-	auto path_custom_dir_format = std::find_if(
-	    custom_filenames.begin(), custom_filenames.end(), [&d](const QString& filename) {
-		    QFileInfo fi = QFileInfo(d.absoluteFilePath(filename));
-		    return fi.exists() && fi.isReadable();
-	    });
-
-	if (path_custom_dir_format == custom_filenames.end()) {
-		return res;
-	}
-
-	format_custom_name = "custom_directory:" + d.path();
+	const QString format_custom_name = "custom_directory:" + QFileInfo(f->path()).dir().path();
 	if (!formats.contains(format_custom_name)) {
-		formats[format_custom_name] =
-		    PVRush::PVFormat(format_custom_name, d.absoluteFilePath(*path_custom_dir_format));
+		formats[format_custom_name] = PVRush::PVFormat(format_custom_name, path_custom_format);
 	}
 
 	return true;
+}
+
+QString PVRush::PVInputTypeFilename::format_path_next_to(QString const& path)
+{
+	const auto readable = [](QString const& candidate) {
+		const QFileInfo fi(candidate);
+		return fi.exists() and fi.isReadable();
+	};
+	const QString beside = path + ".format";
+	if (readable(beside)) {
+		return beside;
+	}
+	for (const std::string& extension : PVCore::PVStreamingDecompressor::supported_extensions()) {
+		const QString compression = "." + QString::fromStdString(extension);
+		if (path.endsWith(compression, Qt::CaseInsensitive) and
+		    readable(path.chopped(compression.size()) + ".format")) {
+			return path.chopped(compression.size()) + ".format";
+		}
+	}
+	const QDir d = QFileInfo(beside).dir();
+	for (const QString& name : DIRECTORY_FORMATS) {
+		if (readable(d.absoluteFilePath(name))) {
+			return d.absoluteFilePath(name);
+		}
+	}
+	return {};
 }

@@ -33,6 +33,7 @@
 #include <pvkernel/core/PVSettings.h>
 #include <pvkernel/widgets/PVFileDialog.h>
 #include <pvkernel/widgets/PVModdedIcon.h>
+#include <pvkernel/widgets/PVStatusIcon.h>
 
 #include <QApplication>
 #include <QCheckBox>
@@ -43,7 +44,6 @@
 #include <QFile>
 #include <QHBoxLayout>
 #include <QHeaderView>
-#include <QIconEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonParseError>
@@ -52,8 +52,6 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
-#include <QPainter>
-#include <QPainterPath>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollArea>
@@ -192,92 +190,6 @@ class wheel_guard : public QObject
 };
 
 #ifdef __linux__
-/** What a status icon shows. */
-enum class status_icon {
-	/** A green disc with a check mark. */
-	check,
-	/** An orange triangle with an exclamation mark. */
-	warning,
-	/** A red disc with a cross. */
-	cross
-};
-
-/** A status icon, drawn at the size and scale it is asked for. */
-class status_icon_engine : public QIconEngine
-{
-  public:
-	explicit status_icon_engine(status_icon icon) : _icon(icon) {}
-
-	QIconEngine* clone() const override { return new status_icon_engine(*this); }
-
-	void paint(QPainter* painter, QRect const& rect, QIcon::Mode mode, QIcon::State state) override
-	{
-		painter->drawPixmap(
-		    rect, scaledPixmap(rect.size(), mode, state, painter->device()->devicePixelRatioF()));
-	}
-
-	QPixmap pixmap(QSize const& size, QIcon::Mode mode, QIcon::State state) override
-	{
-		return scaledPixmap(size, mode, state, 1);
-	}
-
-	QPixmap scaledPixmap(QSize const& size, QIcon::Mode mode, QIcon::State, qreal scale) override
-	{
-		QPixmap pixmap(size * scale);
-		pixmap.setDevicePixelRatio(scale);
-		pixmap.fill(Qt::transparent);
-		QPainter painter(&pixmap);
-		painter.setRenderHint(QPainter::Antialiasing);
-		if (mode == QIcon::Disabled) {
-			painter.setOpacity(0.4);
-		}
-		// On a grid of 16 by 16, in the middle of the pixmap.
-		const qreal side = std::min(size.width(), size.height());
-		painter.translate((size.width() - side) / 2, (size.height() - side) / 2);
-		painter.scale(side / 16, side / 16);
-
-		switch (_icon) {
-		case status_icon::check:
-			painter.setPen(Qt::NoPen);
-			painter.setBrush(QColor(0x2e, 0xa0, 0x43));
-			painter.drawEllipse(QRectF(0.5, 0.5, 15, 15));
-			painter.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-			painter.setBrush(Qt::NoBrush);
-			painter.drawPolyline(QPolygonF{{4.5, 8.3}, {7, 10.8}, {11.5, 5.6}});
-			break;
-		case status_icon::warning: {
-			const QColor orange(0xf0, 0x88, 0x00);
-			QPainterPath triangle;
-			triangle.moveTo(8, 1.5);
-			triangle.lineTo(15, 14.5);
-			triangle.lineTo(1, 14.5);
-			triangle.closeSubpath();
-			// The width of the pen rounds the corners.
-			painter.setPen(QPen(orange, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-			painter.setBrush(orange);
-			painter.drawPath(triangle);
-			painter.setPen(Qt::NoPen);
-			painter.setBrush(QColor(0x20, 0x20, 0x20));
-			painter.drawRoundedRect(QRectF(7.15, 5.2, 1.7, 5.3), 0.85, 0.85);
-			painter.drawEllipse(QRectF(7.15, 11.4, 1.7, 1.7));
-			break;
-		}
-		case status_icon::cross:
-			painter.setPen(Qt::NoPen);
-			painter.setBrush(QColor(0xda, 0x36, 0x33));
-			painter.drawEllipse(QRectF(0.5, 0.5, 15, 15));
-			painter.setPen(QPen(Qt::white, 2, Qt::SolidLine, Qt::RoundCap));
-			painter.drawLine(QPointF(5.2, 5.2), QPointF(10.8, 10.8));
-			painter.drawLine(QPointF(10.8, 5.2), QPointF(5.2, 10.8));
-			break;
-		}
-		return pixmap;
-	}
-
-  private:
-	status_icon _icon;
-};
-
 /**
  * Beside the working directory, how Squey reaches it: a check mark when it writes there
  * directly, a warning when it writes there through the portal of the desktop, slowly, and a
@@ -314,14 +226,14 @@ class directory_status : public QToolButton
 		_typing.stop();
 		_directory = _line_edit->text();
 		_reach = PVNrawDirectoryMessageBox::reach_of(_directory);
-		status_icon icon = status_icon::cross;
+		auto icon = PVWidgets::PVStatusIcon::status::cross;
 		switch (_reach) {
 		case reach::direct:
-			icon = status_icon::check;
+			icon = PVWidgets::PVStatusIcon::status::check;
 			setToolTip(tr("Squey writes in this directory directly."));
 			break;
 		case reach::through_portal:
-			icon = status_icon::warning;
+			icon = PVWidgets::PVStatusIcon::status::warning;
 			setToolTip(tr("Squey reaches this directory through the portal of the desktop, "
 			              "slowly. Click to see how to let it reach the directory directly."));
 			break;
@@ -333,7 +245,7 @@ class directory_status : public QToolButton
 			setToolTip(tr("Squey cannot write in this directory."));
 			break;
 		}
-		setIcon(QIcon(new status_icon_engine(icon)));
+		setIcon(PVWidgets::PVStatusIcon(icon));
 		const bool explained = _reach == reach::through_portal or _reach == reach::out_of_sight;
 		setCursor(explained ? Qt::PointingHandCursor : Qt::ArrowCursor);
 	}

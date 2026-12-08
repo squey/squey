@@ -151,7 +151,7 @@ PVWidgets::PVImportFilesWidget::PVImportFilesWidget(QString dialog_title,
 
 void PVWidgets::PVImportFilesWidget::set_paths(QStringList const& paths)
 {
-	_paths = paths;
+	_paths = PVCore::PVFlatpakHelper::with_siblings(paths);
 	_files->clear();
 	qint64 size = 0;
 	for (const QString& path : _paths) {
@@ -163,7 +163,8 @@ void PVWidgets::PVImportFilesWidget::set_paths(QStringList const& paths)
 		item->setTextAlignment(FILE_SIZE, Qt::AlignRight | Qt::AlignVCenter);
 		item->setToolTip(FILE_NAME,
 		                 QDir::toNativeSeparators(PVCore::PVFlatpakHelper::host_path(path)));
-		item->setToolTip(FILE_FOLDER, QDir::toNativeSeparators(info.absolutePath()));
+		item->setToolTip(FILE_FOLDER, QDir::toNativeSeparators(
+		                                  PVCore::PVFlatpakHelper::host_directory_of(path)));
 	}
 	// As tall as its rows, from three to ten, then it scrolls.
 	if (not _paths.isEmpty()) {
@@ -205,7 +206,7 @@ std::vector<QStringList> PVWidgets::PVImportFilesWidget::sources() const
 void PVWidgets::PVImportFilesWidget::add_paths(QStringList const& paths)
 {
 	QStringList added = _paths;
-	for (const QString& path : paths) {
+	for (const QString& path : PVCore::PVFlatpakHelper::with_siblings(paths)) {
 		if (not added.contains(path)) {
 			added << path;
 		}

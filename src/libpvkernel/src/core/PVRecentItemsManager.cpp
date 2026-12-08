@@ -365,7 +365,9 @@ std::tuple<QString, QStringList>
 PVCore::PVRecentItemsManager::get_string_from_entry(PVRush::PVFormat const& format) const
 {
 	const QString path = PVCore::PVFlatpakHelper::host_path(format.get_full_path());
-	QString long_string = QString("%1 (%2)").arg(format.get_format_name()).arg(path);
+	QString long_string = QString("%1 (%2)")
+	                          .arg(PVCore::PVFlatpakHelper::host_path(format.get_format_name()))
+	                          .arg(path);
 	QStringList filenames;
 	filenames << path;
 

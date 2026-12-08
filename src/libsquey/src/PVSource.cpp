@@ -24,6 +24,7 @@
 //
 
 #include <pvkernel/core/PVConfig.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 
 #include <pvkernel/rush/PVInputFile.h>
 #include <pvkernel/rush/PVNrawOutput.h>
@@ -151,13 +152,15 @@ void Squey::PVSource::set_name(std::string name)
 
 QString Squey::PVSource::get_window_name() const
 {
-	return QString::fromStdString(get_name()) + QString(" / ") + get_format_name();
+	return QString::fromStdString(get_name()) + QString(" / ") +
+	       PVCore::PVFlatpakHelper::host_path(get_format_name());
 }
 
 QString Squey::PVSource::get_tooltip() const
 {
 	QString source = QString("source: %1").arg(QString::fromStdString(get_name()));
-	QString format = QString("format: %1").arg(get_format_name());
+	QString format =
+	    QString("format: %1").arg(PVCore::PVFlatpakHelper::host_path(get_format_name()));
 
 	return source + "\n" + format;
 }

@@ -159,6 +159,10 @@ class PVScatterThumbnail
 		//! The ends of what was read, which is how a column of one value is told.
 		uint32_t lowest = std::numeric_limits<uint32_t>::max();
 		uint32_t highest = 0;
+		//! Whether what was read holds two distinct values at most, as a flag does.
+		//! Against any other column, its scatter plot is a few points in the
+		//! corners or lines along the edges, however strong the correlation.
+		bool at_most_two_values = true;
 	};
 
 	/**

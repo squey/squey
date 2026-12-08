@@ -20,6 +20,13 @@ public:
 public:
     void set_help_page_visible(bool visible);
     void set_window_title(const QString& window_title);
+    /** Show or hide the float and close buttons together. */
+    void set_dock_buttons_visible(bool visible);
+
+Q_SIGNALS:
+    /** The buttons only ask: the dock decides what closing or floating means for it. */
+    void float_requested();
+    void close_requested();
 
 protected:
     void mouseMoveEvent(QMouseEvent * event) override;

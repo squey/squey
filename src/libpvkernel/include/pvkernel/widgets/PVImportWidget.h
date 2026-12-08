@@ -116,7 +116,7 @@ class PVKERNEL_EXPORT PVImportWidget : public QWidget
 	virtual void set_edited_format(QDomDocument const& /*format*/) {}
 
 	/**
-	 * The format in the file @p path, which the user chose.
+	 * The format in the file @p path, which the user chose, named after its path on the host.
 	 *
 	 * @throw std::runtime_error if it cannot be read
 	 */
