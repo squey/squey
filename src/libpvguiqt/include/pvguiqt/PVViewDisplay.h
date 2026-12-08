@@ -87,6 +87,14 @@ class PVViewDisplay : public QDockWidget, public sigc::trackable
 	PVGuiQt::PVDockWidgetTitleBar* titlebar_widget();
 	void setWindowTitle(const QString& window_title);
 
+	/*! \brief Close the display, or float it.
+	 *
+	 *  Qt lets neither happen to the central display of a workspace: it hands its
+	 *  place over first, see PVWorkspaceBase::vacate_central_display().
+	 */
+	void close_display();
+	void toggle_floating();
+
   protected:
 
 	/*! \brief Create the view display right click menu.

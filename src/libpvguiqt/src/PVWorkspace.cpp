@@ -34,6 +34,7 @@
 #include <pvguiqt/PVAnalysisBreadcrumb.h>
 #include <pvguiqt/PVWorkspace.h>
 #include <pvguiqt/PVViewDisplay.h>
+#include <pvguiqt/PVDockWidgetTitleBar.h>
 #include <pvguiqt/PVWorkspacesTabWidget.h>
 #include <pvguiqt/PVProjectsTabWidget.h>
 #include <pvguiqt/PVSimpleStringListModel.h>
@@ -148,6 +149,7 @@ PVGuiQt::PVWorkspaceBase::add_view_display(Squey::PVView* view,
 
 	// note : new connect syntax is causing a crash (Qt bug ?)
 	connect(view_display, SIGNAL(destroyed(QObject*)), this, SLOT(display_destroyed(QObject*)));
+	connect(view_display, SIGNAL(visibilityChanged(bool)), this, SLOT(update_central_title_bar()));
 
 	auto all_dock_widgets = findChildren<QDockWidget*>();
 	auto other_in_same_area_it = std::ranges::find_if(all_dock_widgets, [this, area](auto* dw){ return dockWidgetArea(dw) == area; });
@@ -168,6 +170,7 @@ PVGuiQt::PVWorkspaceBase::add_view_display(Squey::PVView* view,
 	connect(view_display, &PVViewDisplay::try_automatic_tab_switch, this,
 	        &PVWorkspaceBase::try_automatic_tab_switch);
 	_displays.append(view_display);
+	update_central_title_bar();
 
 	track_mouse_buttons_legend_changed(display_if, view_widget);
 
@@ -188,8 +191,49 @@ PVGuiQt::PVViewDisplay* PVGuiQt::PVWorkspaceBase::set_central_display(Squey::PVV
 	setCentralWidget(view_display);
 
 	_displays.append(view_display);
+	update_central_title_bar();
 
 	return view_display;
+}
+
+void PVGuiQt::PVWorkspaceBase::vacate_central_display(bool floating)
+{
+	PVViewDisplay* successor = central_successor();
+	if (successor == nullptr) {
+		return;
+	}
+	switch_with_central_widget(successor);
+	if (floating) {
+		successor->setFloating(true);
+	} else {
+		successor->close();
+	}
+}
+
+PVGuiQt::PVViewDisplay* PVGuiQt::PVWorkspaceBase::central_successor() const
+{
+	const QWidget* central = centralWidget();
+	auto rank = [](const PVViewDisplay* display) {
+		return std::pair(not display->isFloating(), display->width() * display->height());
+	};
+	PVViewDisplay* successor = nullptr;
+	for (PVViewDisplay* display : _displays) {
+		// A closed dock is hidden; one behind another tab is not.
+		if (display == central or display->isHidden() or not display->_can_be_central_widget) {
+			continue;
+		}
+		if (successor == nullptr or rank(display) > rank(successor)) {
+			successor = display;
+		}
+	}
+	return successor;
+}
+
+void PVGuiQt::PVWorkspaceBase::update_central_title_bar()
+{
+	if (auto* central = qobject_cast<PVViewDisplay*>(centralWidget())) {
+		central->titlebar_widget()->set_dock_buttons_visible(central_successor() != nullptr);
+	}
 }
 
 void PVGuiQt::PVWorkspaceBase::switch_with_central_widget(
@@ -232,6 +276,13 @@ void PVGuiQt::PVWorkspaceBase::switch_with_central_widget(
 		bool display_help = display_dock->has_help_page();
 		central_dock->set_help_page_visible(display_help);
 		display_dock->set_help_page_visible(central_help);
+
+		// Exchange what closing does: a display unique to its view is only hidden,
+		// so that it comes back as it was left.
+		const bool central_deleted_on_close = central_dock->testAttribute(Qt::WA_DeleteOnClose);
+		central_dock->setAttribute(Qt::WA_DeleteOnClose,
+		                           display_dock->testAttribute(Qt::WA_DeleteOnClose));
+		display_dock->setAttribute(Qt::WA_DeleteOnClose, central_deleted_on_close);
 	} else {
 		set_central_display(
 			display_dock->get_view(),
@@ -247,6 +298,7 @@ void PVGuiQt::PVWorkspaceBase::display_destroyed(QObject* object /*= 0*/)
 {
 	auto* display = (PVGuiQt::PVViewDisplay*)object;
 	_displays.removeAll(display);
+	update_central_title_bar();
 }
 
 void PVGuiQt::PVWorkspaceBase::toggle_unique_view_widget(

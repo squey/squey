@@ -129,6 +129,22 @@ class PVWorkspaceBase : public PVDisplays::PVDisplaysContainer
 	                                   bool has_help_page,
 	                                   bool delete_on_close);
 
+	/*! \brief Close or float what the central display shows.
+	 *
+	 *  The central display is no dock, and Qt lets it neither close nor float. The
+	 *  display central_successor() names takes the central place instead, and the
+	 *  dock it leaves carries the former central content away: closed, or
+	 *  floating. Does nothing when no display can take the central place.
+	 */
+	void vacate_central_display(bool floating);
+
+	/*! \brief The display that would take the central place.
+	 *
+	 *  The largest open display able to be central, docked ones before floating
+	 *  ones; nullptr when there is none.
+	 */
+	PVViewDisplay* central_successor() const;
+
 	/*! \brief Create or display the widget used by the view display.
 	 *
 	 *  \param[in] act The QAction triggering the creation/display of the widget.
@@ -196,6 +212,11 @@ class PVWorkspaceBase : public PVDisplays::PVDisplaysContainer
 	 *  \note The internal list of displays is used by toggle_unique_source_widget.
 	 */
 	void display_destroyed(QObject* object = 0);
+
+	/*! \brief Show the float and close buttons of the central display only while
+	 *  another display can take its place, as they do nothing otherwise.
+	 */
+	void update_central_title_bar();
 
   Q_SIGNALS:
 	/*! \brief Signal forwarded when a display is moved in order to detected a potential tab change.

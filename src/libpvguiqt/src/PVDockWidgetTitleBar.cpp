@@ -54,7 +54,7 @@ PVGuiQt::PVDockWidgetTitleBar::PVDockWidgetTitleBar(Squey::PVView* view, QWidget
 	_float_button->setFixedSize(icon_size);
 	set_float_button_stylesheet();
 	connect(&PVCore::PVTheme::get(), &PVCore::PVTheme::color_scheme_changed, this, &PVGuiQt::PVDockWidgetTitleBar::set_float_button_stylesheet);
-	connect(_float_button, &QPushButton::clicked, parentWidget(), [this](){qobject_cast<QDockWidget*>(parentWidget())->setFloating(not qobject_cast<QDockWidget*>(parentWidget())->isFloating());});
+	connect(_float_button, &QPushButton::clicked, this, &PVDockWidgetTitleBar::float_requested);
 	layout->addWidget(_float_button);
 
 	// Close button
@@ -62,13 +62,19 @@ PVGuiQt::PVDockWidgetTitleBar::PVDockWidgetTitleBar(Squey::PVView* view, QWidget
 	_close_button->setFixedSize(icon_size);
 	set_close_button_stylesheet();
 	connect(&PVCore::PVTheme::get(), &PVCore::PVTheme::color_scheme_changed, this, &PVGuiQt::PVDockWidgetTitleBar::set_close_button_stylesheet);
-    connect(_close_button, &QPushButton::clicked, parentWidget(), [this](){parentWidget()->close();});
+	connect(_close_button, &QPushButton::clicked, this, &PVDockWidgetTitleBar::close_requested);
 	layout->addWidget(_close_button);
 }
 
 void PVGuiQt::PVDockWidgetTitleBar::set_help_page_visible(bool visible)
 {
 	_help_button->setVisible(visible);
+}
+
+void PVGuiQt::PVDockWidgetTitleBar::set_dock_buttons_visible(bool visible)
+{
+	_float_button->setVisible(visible);
+	_close_button->setVisible(visible);
 }
 
 void PVGuiQt::PVDockWidgetTitleBar::mouseMoveEvent(QMouseEvent* event) 
