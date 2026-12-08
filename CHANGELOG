@@ -1,3 +1,20 @@
+5.3.1 (2026-12-08)
+------------------
+
+This minor release fixes or improves:
+* find the format of a compressed file named after the file it holds
+* name the format found next to the files on the import page
+* list the columns of the format of text files before the import
+* fix Import staying disabled once a format file is chosen
+* open the format dialog in the folder of the imported files
+* let the central panel of a workspace be closed and detached
+* rank scatter plots of two-valued columns last in the gallery
+* fix the title of the group-by dialogs
+* [linux] fix the format next to the files being ignored in Flatpak
+* [linux] fix the import of symbolic links picked in Flatpak
+* [linux] show the host path of files picked in Flatpak
+* [linux] open file dialogs in the right folder in Flatpak
+
 5.3 (2026-11-25)
 ----------------
 
