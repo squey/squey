@@ -163,7 +163,8 @@ void PVWidgets::PVImportFilesWidget::set_paths(QStringList const& paths)
 		item->setTextAlignment(FILE_SIZE, Qt::AlignRight | Qt::AlignVCenter);
 		item->setToolTip(FILE_NAME,
 		                 QDir::toNativeSeparators(PVCore::PVFlatpakHelper::host_path(path)));
-		item->setToolTip(FILE_FOLDER, QDir::toNativeSeparators(info.absolutePath()));
+		item->setToolTip(FILE_FOLDER, QDir::toNativeSeparators(
+		                                  PVCore::PVFlatpakHelper::host_directory_of(path)));
 	}
 	// As tall as its rows, from three to ten, then it scrolls.
 	if (not _paths.isEmpty()) {

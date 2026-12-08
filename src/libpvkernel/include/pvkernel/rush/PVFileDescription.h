@@ -26,6 +26,7 @@
 #define PVRUSH_PVFILEDESCRIPTION_H
 
 #include <pvkernel/rush/PVInputDescription.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 
 #include <pvcop/db/format.h>
 
@@ -43,8 +44,9 @@ class PVFileDescription : public PVInputDescription
 	    : _path(QDir().absoluteFilePath(path)), _multi_inputs(multi_inputs)
 	{
 		if (not QFile::exists(_path)) {
-			throw PVRush::BadInputDescription("Input file '" + _path.toStdString() +
-			                                  "' doesn't exists");
+			throw PVRush::BadInputDescription(
+			    "Input file '" + PVCore::PVFlatpakHelper::host_path(_path).toStdString() +
+			    "' doesn't exists");
 		}
 	}
 
@@ -55,7 +57,8 @@ class PVFileDescription : public PVInputDescription
 	}
 
   public:
-	QString human_name() const override { return _path; }
+	/** By its path on the host, for a file the portal of a Flatpak sandbox handed over. */
+	QString human_name() const override { return PVCore::PVFlatpakHelper::host_path(_path); }
 	QString path() const { return _path; }
 	bool multi_inputs() const { return _multi_inputs; }
 	void set_multi_inputs(bool multi_inputs) { _multi_inputs = multi_inputs; }
@@ -118,7 +121,8 @@ class PVFileDescription : public PVInputDescription
 				path = QString::fromStdString(so.get_repaired_value());
 			} else {
 				throw PVCore::PVSerializeReparaibleFileError(
-				    "Source file: '" + path.toStdString() + "' can't be found",
+				    "Source file: '" + PVCore::PVFlatpakHelper::host_path(path).toStdString() +
+				        "' can't be found",
 				    so.get_logical_path().toStdString(), path.toStdString());
 			}
 		}

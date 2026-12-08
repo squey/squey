@@ -27,6 +27,7 @@
 #include "PVTextImportWidget.h"
 
 #include <pvkernel/core/PVClassLibrary.h>
+#include <pvkernel/core/PVFlatpakHelper.h>
 #include <pvkernel/rush/PVFormatDetection.h>
 #include <pvkernel/rush/PVSourceCreatorFactory.h>
 
@@ -188,7 +189,10 @@ QString PVRush::PVInputTypeFilename::tab_name_of_inputs(list_inputs const& in) c
 	if (in.count() == 1) {
 		tab_name = fi.fileName();
 	} else {
-		tab_name = fi.canonicalPath();
+		// On the host, for files the portal of a Flatpak sandbox handed over.
+		tab_name = PVCore::PVFlatpakHelper::is_document_portal_path(f->path())
+		               ? PVCore::PVFlatpakHelper::host_directory_of(f->path())
+		               : fi.canonicalPath();
 	}
 	return tab_name;
 }
