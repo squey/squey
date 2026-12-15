@@ -56,8 +56,6 @@
  * PVGuiQt::PVStartScreenWidget::PVStartScreenWidget
  *
  *****************************************************************************/
-const QFont* PVGuiQt::PVStartScreenWidget::_item_font = nullptr;
-
 namespace
 {
 struct connecter {
@@ -328,8 +326,6 @@ PVGuiQt::PVStartScreenWidget::PVStartScreenWidget(QWidget* parent) : PVBackdropW
 	_recent_list_widgets[PVCore::Category::SOURCES] = import_list;
 	_recent_push_buttons[PVCore::Category::SOURCES] = clear_source_history;
 
-	_item_font = &import_list->font();
-
 	// Connections
 	connect(create_new_project_button, &QAbstractButton::clicked, this,
 	        &PVStartScreenWidget::new_project);
@@ -526,8 +522,7 @@ PVGuiQt::__impl::PVListWidgetItem::PVListWidgetItem(
 		QString path_part = (brac_open_pos >= 0) ? long_string.left(brac_open_pos) : long_string;
 		if (filenames.size() == 1) {
 			short_string =
-			    PVWidgets::PVUtils::shorten_path(path_part,
-			                                     *PVGuiQt::PVStartScreenWidget::_item_font,
+			    PVWidgets::PVUtils::shorten_path(path_part, parent->font(),
 			                                     PVGuiQt::PVStartScreenWidget::_item_width) +
 			    format_name;
 		} else {
@@ -536,9 +531,8 @@ PVGuiQt::__impl::PVListWidgetItem::PVListWidgetItem(
 		break;
 	}
 	default:
-		short_string =
-		    PVWidgets::PVUtils::shorten_path(long_string, *PVGuiQt::PVStartScreenWidget::_item_font,
-		                                     PVGuiQt::PVStartScreenWidget::_item_width);
+		short_string = PVWidgets::PVUtils::shorten_path(long_string, parent->font(),
+		                                                PVGuiQt::PVStartScreenWidget::_item_width);
 		break;
 	}
 

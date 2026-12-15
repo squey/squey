@@ -129,7 +129,6 @@ class PVStartScreenWidget : public PVBackdropWidget, public sigc::trackable
 	custom_listwidget_t* _recent_list_widgets[PVCore::Category::LAST];
 	QPushButton* _recent_push_buttons[PVCore::Category::LAST];
 
-	static const QFont* _item_font;
 	static const uint64_t _item_width = 475;
 };
 

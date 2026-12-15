@@ -106,6 +106,13 @@ set_property(TEST SQUEY_TEST_Tpvguiqt_file_list_import APPEND PROPERTY
 add_squey_compile_test(Tpvguiqt_dialog_import LINKS ${COMMON_LIBRARIES} Qt6::Test FILES dialog_import.cpp)
 add_squey_test(Tpvguiqt_dialog_import Tpvguiqt_dialog_import -platform offscreen)
 
+# The recent items of a start screen, when another one goes first.
+add_squey_compile_test(Tpvguiqt_start_screen_outlived LINKS ${COMMON_LIBRARIES} FILES start_screen_outlived.cpp)
+add_squey_test(Tpvguiqt_start_screen_outlived Tpvguiqt_start_screen_outlived -platform offscreen)
+# Recent items of its own, relative for the same reason as above.
+set_property(TEST SQUEY_TEST_Tpvguiqt_start_screen_outlived APPEND PROPERTY
+	ENVIRONMENT "SQUEY_CONFIG_DIR=start_screen_outlived_config")
+
 # The files of a text import, and their format, found, chosen or detected.
 add_squey_compile_test(Tpvguiqt_text_import LINKS ${COMMON_LIBRARIES} Qt6::Test FILES text_import.cpp common.cpp)
 add_squey_test(Tpvguiqt_text_import Tpvguiqt_text_import -platform offscreen)
