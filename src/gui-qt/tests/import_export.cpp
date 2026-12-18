@@ -76,6 +76,8 @@
 #include <pvguiqt/PVProjectsTabWidget.h>
 #include <pvguiqt/common.h>
 #include <pvguiqt/PVExportSelectionDlg.h>
+#include <pvguiqt/format-builder/PVFormatBuilderWidget.h>
+#include <pvkernel/rush/PVFileDescription.h>
 
 // Drives a modal dialog from *outside* its own exec() loop.
 //
@@ -737,6 +739,111 @@ void ImportExportTest::import_failure_reported()
 	const QString messages = import_messages(main_window);
 	QVERIFY2(messages.contains(PVRush::PVNrawCacheManager::nraw_dir()), qPrintable(messages));
 	QVERIFY(main_window.get_root().get_children<Squey::PVSource>().empty());
+#endif
+}
+
+namespace
+{
+
+// A file of comma-separated rows in dir, and a format of the format builder for it that keeps the
+// lines regexp matches. Returns the path of the file, then that of the format.
+std::pair<QString, QString> write_grep_format(QTemporaryDir const& dir, QString const& regexp)
+{
+	const QString data = dir.filePath("rows.csv");
+	QFile rows(data);
+	if (rows.open(QIODevice::WriteOnly)) {
+		for (int row = 0; row < 100; row++) {
+			rows.write(QString("%1,row %1\n").arg(row).toUtf8());
+		}
+	}
+	const QString format = dir.filePath("rows.format");
+	QFile xml(format);
+	if (xml.open(QIODevice::WriteOnly)) {
+		xml.write(QString(R"(<?xml version='1.0' encoding='UTF-8'?>
+<!DOCTYPE PVParamXml>
+<param version="11" first_line="0">
+ <splitter type="csv" sep="," quote="&quot;">
+  <field>
+   <axis name="index" type="number_uint32"/>
+  </field>
+  <field>
+   <axis name="text" type="string"/>
+  </field>
+ </splitter>
+ <filter type="regexp" regexp="%1" reverse="false"/>
+</param>
+)")
+		              .arg(regexp.toHtmlEscaped())
+		              .toUtf8());
+	}
+	return {data, format};
+}
+
+bool preview(App::PVFormatBuilderWidget& builder, QString const& data, QString const& format)
+{
+	if (not builder.openFormat(format)) {
+		return false;
+	}
+	// Opening a format queues a preview, which the event loop of the next progress box would run.
+	QCoreApplication::processEvents();
+	builder.preview_input(std::make_shared<PVRush::PVFileDescription>(data, false),
+	                      LIB_CLASS(PVRush::PVInputType)::get().get_class_by_name("file"));
+	return true;
+}
+
+bool shows(QWidget const& widget, QString const& text)
+{
+	const QList<QLabel*> labels = widget.findChildren<QLabel*>();
+	return std::ranges::any_of(
+	    labels, [&text](QLabel const* label) { return label->text().contains(text); });
+}
+
+} // namespace
+
+// The format builder says why it cannot preview its input, rather than letting the exception end
+// Squey: here a filter of the format whose regular expression is not one.
+void ImportExportTest::format_builder_preview_failure_reported()
+{
+	QTemporaryDir tmp_dir;
+	QVERIFY(tmp_dir.isValid());
+	const auto [data, format] = write_grep_format(tmp_dir, "[");
+
+	App::PVFormatBuilderWidget builder;
+	QVERIFY(preview(builder, data, format));
+
+	QVERIFY(shows(builder, "Error while importing a source"));
+}
+
+// The format builder says why it cannot autodetect the types of the axes, rather than letting the
+// exception end Squey from the thread of its progress box: here the file it previewed is gone.
+void ImportExportTest::format_builder_autodetect_failure_reported()
+{
+#ifdef _WIN32
+	QSKIP("The input of the preview stays open, and Windows does not remove an open file");
+#else
+	QTemporaryDir tmp_dir;
+	QVERIFY(tmp_dir.isValid());
+	const auto [data, format] = write_grep_format(tmp_dir, "row");
+
+	App::PVFormatBuilderWidget builder;
+	QVERIFY(preview(builder, data, format));
+	QVERIFY(not shows(builder, "Error while importing a source"));
+
+	QVERIFY(QFile::remove(data));
+	QString report;
+	ModalDriver driver(&builder, [&]() -> bool {
+		auto* box = qobject_cast<QMessageBox*>(qApp->activeModalWidget());
+		if (box == nullptr or not box->isVisible()) {
+			return false;
+		}
+		report = box->text();
+		box->accept();
+		return true;
+	});
+	driver.start();
+	builder.slotAutoDetectAxesTypes(false);
+
+	QVERIFY2(report.contains(data), qPrintable(report));
 #endif
 }
 
