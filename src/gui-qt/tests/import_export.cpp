@@ -847,6 +847,29 @@ void ImportExportTest::format_builder_autodetect_failure_reported()
 #endif
 }
 
+// A preview that failed leaves the autodetection of the axes types no input to read, and says
+// why: here the file to preview is gone.
+void ImportExportTest::format_builder_autodetect_after_failed_preview()
+{
+	QTemporaryDir tmp_dir;
+	QVERIFY(tmp_dir.isValid());
+	const auto [data, format] = write_grep_format(tmp_dir, "row");
+
+	App::PVFormatBuilderWidget builder;
+	QVERIFY(preview(builder, data, format));
+	// The input of the preview stays open, and Windows does not remove an open file.
+	const QString gone = tmp_dir.filePath("gone.csv");
+	QVERIFY(QFile::copy(data, gone));
+	const auto input = std::make_shared<PVRush::PVFileDescription>(gone, false);
+	QVERIFY(QFile::remove(gone));
+	builder.preview_input(input, LIB_CLASS(PVRush::PVInputType)::get().get_class_by_name("file"));
+	QVERIFY(shows(builder, "Error while importing a source"));
+
+	builder.slotAutoDetectAxesTypes(false);
+
+	QVERIFY(shows(builder, "Error while importing a source"));
+}
+
 // The axes of the dates, decimals and words that the import page detects are mapped as their
 // types call for.
 void ImportExportTest::import_guessed_types()

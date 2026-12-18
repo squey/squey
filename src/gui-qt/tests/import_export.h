@@ -20,6 +20,7 @@ private Q_SLOTS:
     void import_failure_reported();
     void format_builder_preview_failure_reported();
     void format_builder_autodetect_failure_reported();
+    void format_builder_autodetect_after_failed_preview();
     void import_guessed_types();
     void rename_source();
     void import_in_page();

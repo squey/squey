@@ -745,6 +745,11 @@ void App::PVFormatBuilderWidget::slotAutoDetectAxesTypes(bool handle_header /* =
 {
 	static constexpr const size_t mega = 1024 * 1024;
 
+	// A failed preview leaves no input to read, and shows why.
+	if (not _log_sc) {
+		return;
+	}
+
 	PVRow start, end;
 	_nraw_widget->get_autodetect_args(start, end);
 
