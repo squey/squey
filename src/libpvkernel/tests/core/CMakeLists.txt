@@ -62,6 +62,9 @@ add_squey_test(Tcore_timeformat Tcore_timeformat ${TESTS_FILES_DIR}/pvkernel/cor
 add_squey_compile_test(Tcore_crash_reporter LINKS ${LINK_LIBRARIES} curl FILES crash_reporter.cpp)
 add_squey_test(Tcore_crash_reporter Tcore_crash_reporter)
 
+add_squey_compile_test(Tcore_crash_report_version LINKS ${LINK_LIBRARIES} FILES crash_report_version.cpp)
+add_squey_test(Tcore_crash_report_version Tcore_crash_report_version)
+
 add_squey_compile_test(Tcore_crash_report_generation LINKS ${LINK_LIBRARIES} FILES crash_report_generation.cpp)
 add_squey_test(Tcore_crash_report_generation Tcore_crash_report_generation)
 # The test re-executes itself to crash, and the child looks the handler up next

@@ -43,6 +43,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,6 +51,8 @@
 #include <boost/dll/runtime_symbol_info.hpp>
 
 #include <QDir>
+#include <QFile>
+#include <QIODevice>
 #include <QProcess>
 #include <QString>
 
@@ -267,4 +270,100 @@ void reclaim_crash_signals()
 		}
 	}
 #endif
+}
+
+/* The structures are those of the minidump format of Breakpad, minidump_format.h. */
+std::optional<quint32> minidump_stream(const QByteArray& minidump, quint32 stream_type)
+{
+	constexpr quint32 SIGNATURE = 0x504d444d;      // MD_HEADER_SIGNATURE, "MDMP"
+	constexpr qsizetype STREAM_COUNT = 8;          // in MDRawHeader
+	constexpr qsizetype STREAM_DIRECTORY_RVA = 12; // in MDRawHeader
+	constexpr qsizetype DIRECTORY_ENTRY_SIZE = 12; // MDRawDirectory
+	constexpr qsizetype STREAM_RVA = 8;            // in MDRawDirectory
+
+	if (minidump_field<quint32>(minidump, 0) != SIGNATURE) {
+		return std::nullopt;
+	}
+	const std::optional<quint32> stream_count = minidump_field<quint32>(minidump, STREAM_COUNT);
+	const std::optional<quint32> directory =
+	    minidump_field<quint32>(minidump, STREAM_DIRECTORY_RVA);
+	if (not stream_count or not directory) {
+		return std::nullopt;
+	}
+
+	for (quint32 i = 0; i < *stream_count; ++i) {
+		const qsizetype entry = *directory + qsizetype(i) * DIRECTORY_ENTRY_SIZE;
+		const std::optional<quint32> type = minidump_field<quint32>(minidump, entry);
+		if (not type) {
+			return std::nullopt;
+		}
+		if (*type == stream_type) {
+			return minidump_field<quint32>(minidump, entry + STREAM_RVA);
+		}
+	}
+
+	return std::nullopt;
+}
+
+namespace
+{
+
+/* A MinidumpUTF8String of Crashpad, minidump_extensions.h: its length in bytes, then the bytes. */
+std::optional<std::string> minidump_string(const QByteArray& minidump, qsizetype offset)
+{
+	const std::optional<quint32> length = minidump_field<quint32>(minidump, offset);
+	const qsizetype text = offset + qsizetype(sizeof(quint32));
+	if (not length or *length > minidump.size() - text) {
+		return std::nullopt;
+	}
+	return std::string(minidump.constData() + text, *length);
+}
+
+} // namespace
+
+/* The structures are those Crashpad adds to the minidump format, minidump_extensions.h. */
+std::string crash_report_version(const std::string& minidump_path)
+{
+	constexpr quint32 CRASHPAD_INFO_STREAM = 0x43500001; // kMinidumpStreamTypeCrashpadInfo
+	constexpr qsizetype SIMPLE_ANNOTATIONS_SIZE = 36;    // in MinidumpCrashpadInfo
+	constexpr qsizetype SIMPLE_ANNOTATIONS_RVA = 40;     // in MinidumpCrashpadInfo
+	constexpr qsizetype ENTRY_SIZE = 8;                  // MinidumpSimpleStringDictionaryEntry
+	constexpr qsizetype VALUE_RVA = 4;                   // in MinidumpSimpleStringDictionaryEntry
+
+	QFile file(QString::fromStdString(minidump_path));
+	if (not file.open(QIODevice::ReadOnly)) {
+		return {};
+	}
+	const QByteArray minidump = file.readAll();
+
+	const std::optional<quint32> crashpad_info = minidump_stream(minidump, CRASHPAD_INFO_STREAM);
+	if (not crashpad_info) {
+		return {};
+	}
+	const std::optional<quint32> size =
+	    minidump_field<quint32>(minidump, *crashpad_info + SIMPLE_ANNOTATIONS_SIZE);
+	const std::optional<quint32> annotations =
+	    minidump_field<quint32>(minidump, *crashpad_info + SIMPLE_ANNOTATIONS_RVA);
+	if (not size or not annotations) {
+		return {};
+	}
+	const std::optional<quint32> count = minidump_field<quint32>(minidump, *annotations);
+	const qsizetype entries = *annotations + qsizetype(sizeof(quint32));
+	if (not count or entries + qsizetype(*count) * ENTRY_SIZE > *annotations + qsizetype(*size)) {
+		return {};
+	}
+
+	for (quint32 i = 0; i < *count; ++i) {
+		const qsizetype entry = entries + qsizetype(i) * ENTRY_SIZE;
+		const std::optional<quint32> key = minidump_field<quint32>(minidump, entry);
+		const std::optional<quint32> value = minidump_field<quint32>(minidump, entry + VALUE_RVA);
+		if (not key or not value) {
+			return {};
+		}
+		if (minidump_string(minidump, *key) == "version") {
+			return minidump_string(minidump, *value).value_or(std::string());
+		}
+	}
+
+	return {};
 }

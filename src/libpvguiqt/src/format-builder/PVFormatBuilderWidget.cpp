@@ -745,6 +745,11 @@ void App::PVFormatBuilderWidget::slotAutoDetectAxesTypes(bool handle_header /* =
 {
 	static constexpr const size_t mega = 1024 * 1024;
 
+	// A failed preview leaves no input to read, and shows why.
+	if (not _log_sc) {
+		return;
+	}
+
 	PVRow start, end;
 	_nraw_widget->get_autodetect_args(start, end);
 
@@ -754,50 +759,63 @@ void App::PVFormatBuilderWidget::slotAutoDetectAxesTypes(bool handle_header /* =
 	}
 
 	PVRush::PVTypesDiscoveryOutput type_discovery_output;
+	bool failed = false;
 
 	PVCore::PVProgressBox::progress(
 	    [&](PVCore::PVProgressBox& pbox) {
-		    PVRush::PVFormat format = get_format_from_dom();
-		    QList<std::shared_ptr<PVRush::PVInputDescription>> list_inputs;
-		    list_inputs << _log_input;
-
-		    PVRush::PVExtractor extractor(format, type_discovery_output, _log_sc, list_inputs);
-
-		    pbox.set_cancel2_btn_text("Stop");
-		    pbox.set_cancel_btn_text("Cancel");
-
-		    if (is_row_count_known) {
-			    pbox.set_maximum(end - start);
-		    } else {
-			    pbox.set_maximum(extractor.max_size() / mega);
-		    }
-		    pbox.set_enable_cancel(true);
-
-		    PVRush::PVControllerJob_p job = extractor.process_from_agg_idxes(start, end);
-
 		    try {
-			    // update the status of the progress bar
-			    while (job->running()) {
-				    if (is_row_count_known) {
-					    pbox.set_value(job->status());
-				    } else {
-					    pbox.set_value(job->get_value() / mega);
-				    }
-				    pbox.set_extended_status(QString("Processed rows: %L1").arg(job->status()));
-				    boost::this_thread::interruption_point();
-				    boost::this_thread::sleep(boost::posix_time::milliseconds(50));
-			    }
-		    } catch (boost::thread_interrupted) {
-			    job->cancel();
-		    }
+			    PVRush::PVFormat format = get_format_from_dom();
+			    QList<std::shared_ptr<PVRush::PVInputDescription>> list_inputs;
+			    list_inputs << _log_input;
 
-		    job->wait_end();
+			    PVRush::PVExtractor extractor(format, type_discovery_output, _log_sc, list_inputs);
+
+			    pbox.set_cancel2_btn_text("Stop");
+			    pbox.set_cancel_btn_text("Cancel");
+
+			    if (is_row_count_known) {
+				    pbox.set_maximum(end - start);
+			    } else {
+				    pbox.set_maximum(extractor.max_size() / mega);
+			    }
+			    pbox.set_enable_cancel(true);
+
+			    PVRush::PVControllerJob_p job = extractor.process_from_agg_idxes(start, end);
+
+			    try {
+				    // update the status of the progress bar
+				    while (job->running()) {
+					    if (is_row_count_known) {
+						    pbox.set_value(job->status());
+					    } else {
+						    pbox.set_value(job->get_value() / mega);
+					    }
+					    pbox.set_extended_status(QString("Processed rows: %L1").arg(job->status()));
+					    boost::this_thread::interruption_point();
+					    boost::this_thread::sleep(boost::posix_time::milliseconds(50));
+				    }
+			    } catch (boost::thread_interrupted) {
+				    job->cancel();
+			    }
+
+			    job->wait_end();
+		    } catch (std::exception const& e) {
+			    // Any stage of the extraction can fail, the format or the input for one, and an
+			    // exception leaving this thread ends Squey.
+			    pbox.critical("Cannot autodetect axes types", e.what());
+			    failed = true;
+			    return;
+		    }
 
 		    if (pbox.get_cancel_state() == PVCore::PVProgressBox::CancelState::CANCEL) {
 			    return;
 		    }
 	    },
 	    QObject::tr("Autodetecting axes types..."), nullptr);
+
+	if (failed) {
+		return;
+	}
 
 	// TODO : it would be nice to ignore axes set by user...
 
@@ -1059,9 +1077,6 @@ void App::PVFormatBuilderWidget::load_log(PVRow rstart, PVRow rend)
 
 		update_table(rstart, rend);
 
-	} catch (PVRush::PVInputException& e) {
-		_nraw_widget->set_error_message("Error while importing a source: " + QString(e.what()));
-		has_error = true;
 	} catch (PVFilter::PVFieldsFilterInvalidArguments const& e) {
 		_nraw_widget->set_error_message(e.what());
 		has_error = true;
@@ -1076,6 +1091,11 @@ void App::PVFormatBuilderWidget::load_log(PVRow rstart, PVRow rend)
 		has_error = true;
 	} catch (PVRush::PVNrawException const& e) {
 		_nraw_widget->set_error_message(e.what());
+		has_error = true;
+	} catch (std::exception const& e) {
+		// Any stage of the extraction can fail, the input or the NRaw on a full disk for one,
+		// and an exception reaching the event loop ends Squey.
+		_nraw_widget->set_error_message("Error while importing a source: " + QString(e.what()));
 		has_error = true;
 	}
 

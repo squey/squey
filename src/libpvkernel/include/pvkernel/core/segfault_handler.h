@@ -27,6 +27,10 @@
 
 #include <pvkernel/export.h>
 
+#include <QByteArray>
+#include <QtEndian>
+
+#include <optional>
 #include <string>
 
 /**
@@ -60,5 +64,33 @@ PVKERNEL_EXPORT std::string pending_crash_report_path();
  * Drop a report from the database, once it has been sent or declined.
  */
 PVKERNEL_EXPORT void discard_crash_report(const std::string& minidump_path);
+
+/**
+ * Version of Squey that crashed, as the minidump records it among its Crashpad annotations.
+ *
+ * A report left over from a previous run may come from another version than the running one.
+ * Empty if the file cannot be read, or records no version.
+ */
+PVKERNEL_EXPORT std::string crash_report_version(const std::string& minidump_path);
+
+/**
+ * Field of a minidump at the given offset of the file, little-endian as they all are. Nothing if
+ * the field does not fit in the data.
+ */
+template <typename T>
+std::optional<T> minidump_field(const QByteArray& minidump, qsizetype offset)
+{
+	if (offset < 0 or offset > minidump.size() - qsizetype(sizeof(T))) {
+		return std::nullopt;
+	}
+	return qFromLittleEndian<T>(minidump.constData() + offset);
+}
+
+/**
+ * Offset in the file of the first stream of the given type, as the stream directory of the
+ * minidump lists it. Nothing if the data is no minidump or lists no such stream.
+ */
+PVKERNEL_EXPORT std::optional<quint32> minidump_stream(const QByteArray& minidump,
+                                                       quint32 stream_type);
 
 #endif

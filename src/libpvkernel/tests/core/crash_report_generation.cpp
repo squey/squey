@@ -42,6 +42,7 @@
  * is harmless, the minidump is written before that.
  */
 
+#include <pvbase/general.h>
 #include <pvkernel/core/segfault_handler.h>
 #include <pvkernel/core/squey_assert.h>
 
@@ -56,7 +57,6 @@
 #include <QString>
 #include <QStringList>
 #include <QThread>
-#include <QtEndian>
 
 #include <cstdint>
 #include <cstring>
@@ -156,55 +156,26 @@ static int crash_on_purpose()
 }
 
 #if defined(__linux__) and defined(__x86_64__)
-template <typename T>
-static std::optional<T> read_little_endian(const QByteArray& data, qsizetype offset)
-{
-	if (offset < 0 or offset + qsizetype(sizeof(T)) > data.size()) {
-		return std::nullopt;
-	}
-	return qFromLittleEndian<T>(data.constData() + offset);
-}
-
 /* The instruction pointer of the context in the exception stream of a minidump:
  * where the report places the crash. The structures are those of the minidump
  * format of Breakpad, minidump_format.h.
  */
 static std::optional<std::uint64_t> crash_instruction_pointer(const QByteArray& minidump)
 {
-	constexpr qsizetype STREAM_COUNT = 8;          // in MDRawHeader
-	constexpr qsizetype STREAM_DIRECTORY_RVA = 12; // in MDRawHeader
-	constexpr qsizetype DIRECTORY_ENTRY_SIZE = 12; // MDRawDirectory
-	constexpr qsizetype STREAM_RVA = 8;            // in MDRawDirectory
-	constexpr quint32 EXCEPTION_STREAM = 6;        // MD_EXCEPTION_STREAM
-	constexpr qsizetype THREAD_CONTEXT_RVA = 164;  // in MDRawExceptionStream
-	constexpr qsizetype RIP = 0xf8;                // in MDRawContextAMD64
+	constexpr quint32 EXCEPTION_STREAM = 6;       // MD_EXCEPTION_STREAM
+	constexpr qsizetype THREAD_CONTEXT_RVA = 164; // in MDRawExceptionStream
+	constexpr qsizetype RIP = 0xf8;               // in MDRawContextAMD64
 
-	const std::optional<quint32> stream_count = read_little_endian<quint32>(minidump, STREAM_COUNT);
-	const std::optional<quint32> directory =
-	    read_little_endian<quint32>(minidump, STREAM_DIRECTORY_RVA);
-	if (not stream_count or not directory) {
+	const std::optional<quint32> stream = minidump_stream(minidump, EXCEPTION_STREAM);
+	if (not stream) {
 		return std::nullopt;
 	}
-
-	for (quint32 i = 0; i < *stream_count; ++i) {
-		const qsizetype entry = *directory + i * DIRECTORY_ENTRY_SIZE;
-		if (read_little_endian<quint32>(minidump, entry) != EXCEPTION_STREAM) {
-			continue;
-		}
-		const std::optional<quint32> stream =
-		    read_little_endian<quint32>(minidump, entry + STREAM_RVA);
-		if (not stream) {
-			return std::nullopt;
-		}
-		const std::optional<quint32> context =
-		    read_little_endian<quint32>(minidump, *stream + THREAD_CONTEXT_RVA);
-		if (not context) {
-			return std::nullopt;
-		}
-		return read_little_endian<quint64>(minidump, *context + RIP);
+	const std::optional<quint32> context =
+	    minidump_field<quint32>(minidump, *stream + THREAD_CONTEXT_RVA);
+	if (not context) {
+		return std::nullopt;
 	}
-
-	return std::nullopt;
+	return minidump_field<quint64>(minidump, *context + RIP);
 }
 
 static std::optional<std::uint64_t> crash_site(const std::string& child_output)
@@ -310,6 +281,8 @@ int main(int argc, char* argv[])
 	PV_ASSERT_VALID(report_file.open(QIODevice::ReadOnly), "report", report_path);
 	const QByteArray magic = report_file.read(4);
 	PV_VALID(magic.toStdString(), std::string("MDMP"));
+
+	PV_VALID(crash_report_version(report_path), std::string(SQUEY_CURRENT_VERSION_STR));
 
 #if defined(__linux__) and defined(__x86_64__)
 	// write_through_null() is a few instructions long. Left in front of Crashpad,
