@@ -43,6 +43,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -267,4 +268,37 @@ void reclaim_crash_signals()
 		}
 	}
 #endif
+}
+
+/* The structures are those of the minidump format of Breakpad, minidump_format.h. */
+std::optional<quint32> minidump_stream(const QByteArray& minidump, quint32 stream_type)
+{
+	constexpr quint32 SIGNATURE = 0x504d444d;      // MD_HEADER_SIGNATURE, "MDMP"
+	constexpr qsizetype STREAM_COUNT = 8;          // in MDRawHeader
+	constexpr qsizetype STREAM_DIRECTORY_RVA = 12; // in MDRawHeader
+	constexpr qsizetype DIRECTORY_ENTRY_SIZE = 12; // MDRawDirectory
+	constexpr qsizetype STREAM_RVA = 8;            // in MDRawDirectory
+
+	if (minidump_field<quint32>(minidump, 0) != SIGNATURE) {
+		return std::nullopt;
+	}
+	const std::optional<quint32> stream_count = minidump_field<quint32>(minidump, STREAM_COUNT);
+	const std::optional<quint32> directory =
+	    minidump_field<quint32>(minidump, STREAM_DIRECTORY_RVA);
+	if (not stream_count or not directory) {
+		return std::nullopt;
+	}
+
+	for (quint32 i = 0; i < *stream_count; ++i) {
+		const qsizetype entry = *directory + qsizetype(i) * DIRECTORY_ENTRY_SIZE;
+		const std::optional<quint32> type = minidump_field<quint32>(minidump, entry);
+		if (not type) {
+			return std::nullopt;
+		}
+		if (*type == stream_type) {
+			return minidump_field<quint32>(minidump, entry + STREAM_RVA);
+		}
+	}
+
+	return std::nullopt;
 }
