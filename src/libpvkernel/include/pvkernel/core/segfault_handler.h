@@ -66,6 +66,14 @@ PVKERNEL_EXPORT std::string pending_crash_report_path();
 PVKERNEL_EXPORT void discard_crash_report(const std::string& minidump_path);
 
 /**
+ * Version of Squey that crashed, as the minidump records it among its Crashpad annotations.
+ *
+ * A report left over from a previous run may come from another version than the running one.
+ * Empty if the file cannot be read, or records no version.
+ */
+PVKERNEL_EXPORT std::string crash_report_version(const std::string& minidump_path);
+
+/**
  * Field of a minidump at the given offset of the file, little-endian as they all are. Nothing if
  * the field does not fit in the data.
  */

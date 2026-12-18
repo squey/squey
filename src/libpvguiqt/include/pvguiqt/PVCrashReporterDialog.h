@@ -91,9 +91,12 @@ class PVCrashReporterDialog : public QDialog
   private:
 	void send_crash()
 	{
+		std::string version = crash_report_version(_minidump_path);
+		if (version.empty()) {
+			version = SQUEY_CURRENT_VERSION_STR;
+		}
 		std::string error_details;
-		int ret = PVCore::PVCrashReportSender::send(_minidump_path, SQUEY_CURRENT_VERSION_STR,
-		                                           &error_details);
+		int ret = PVCore::PVCrashReportSender::send(_minidump_path, version, &error_details);
 		if (ret == 413) { // Payload Too Large
 			QMessageBox::critical(this, "Error sending crash report",
 			                      "The crash report size exceeded the server accepted "

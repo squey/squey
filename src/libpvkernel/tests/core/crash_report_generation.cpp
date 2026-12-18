@@ -42,6 +42,7 @@
  * is harmless, the minidump is written before that.
  */
 
+#include <pvbase/general.h>
 #include <pvkernel/core/segfault_handler.h>
 #include <pvkernel/core/squey_assert.h>
 
@@ -280,6 +281,8 @@ int main(int argc, char* argv[])
 	PV_ASSERT_VALID(report_file.open(QIODevice::ReadOnly), "report", report_path);
 	const QByteArray magic = report_file.read(4);
 	PV_VALID(magic.toStdString(), std::string("MDMP"));
+
+	PV_VALID(crash_report_version(report_path), std::string(SQUEY_CURRENT_VERSION_STR));
 
 #if defined(__linux__) and defined(__x86_64__)
 	// write_through_null() is a few instructions long. Left in front of Crashpad,
