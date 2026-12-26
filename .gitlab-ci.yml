@@ -114,10 +114,11 @@ workflow:
 .carry_over_coverage:
   image:
     name: "$BASE_IMAGE_NAME"
-    pull_policy: [if-not-present]
   stage: check
+  # A hosted runner: a pipeline that builds nothing must not fail because the
+  # self-hosted one is down.
   tags:
-    - privileged-docker
+    - saas-linux-small-amd64
   needs: []
   variables:
     GIT_STRATEGY: none
@@ -139,7 +140,8 @@ workflow:
 
 # Sentinel job of a skipped scheduled pipeline: a pipeline whose jobs are all
 # filtered out is not created at all, which the schedule reports as an error
-# instead of a success. This one keeps the pipeline valid, green and free.
+# instead of a success. This one keeps the pipeline valid and green, for about
+# half a minute of a hosted runner.
 nightly_skipped:
   extends: .carry_over_coverage
   before_script:
